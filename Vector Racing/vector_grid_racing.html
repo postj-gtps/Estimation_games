@@ -319,7 +319,7 @@
       <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
         <li><strong>Predict Without Hints:</strong> Target squares are intentionally hidden. Count grid spaces using your <span class="font-mono-tech text-sky-300">Speed</span>, <span class="font-mono-tech text-sky-300">Velocity (vx, vy)</span>, and <span class="font-mono-tech text-amber-300">Facing</span> direction!</li>
         <li><strong>Additive Throttle:</strong> <em>Accelerate (+1)</em> increases forward speed, <em>Coast (0)</em> keeps momentum, and <em>Brake (-1)</em> slows forward speed (clamped at 0 — no reversing).</li>
-        <li><strong>Self-Centering Steering:</strong> <em>Left / Right</em> turns relative to your car's current heading <strong>for that turn only</strong>. After every move, steering automatically resets to <em>0 (Straight)</em> so your wheels re-center!</li>
+        <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road—just like changing lanes!</li>
         <li><strong>Sequential Turns:</strong> Cars move one at a time in order: <em>You (Blue) &rarr; AI Red &rarr; AI Amber</em>.</li>
         <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. If your chosen move lands on another car, it is disallowed so you can adjust Throttle/Steering and redo your move.</li>
         <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass skips your next turn.</li>
@@ -651,6 +651,27 @@
         return { fx, fy };
       }
 
+      // Compute the nearest 8-way compass heading along the track centerline at (x, y)
+      function trackHeadingAt(x, y, fallbackFx, fallbackFy) {
+        const cl = track.centerline;
+        const n = cl.length;
+        if (!n) return { fx: fallbackFx, fy: fallbackFy };
+
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < n; i++) {
+          const d = Math.hypot(cl[i].x - x, cl[i].y - y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        const ahead = cl[(bestIdx + 4) % n];
+        const dx = ahead.x - cl[bestIdx].x;
+        const dy = ahead.y - cl[bestIdx].y;
+        return headingFromVelocity(dx, dy, fallbackFx, fallbackFy);
+      }
+
       function isInsideGrid(x, y) {
         return x >= 0 && x < COLS && y >= 0 && y < ROWS;
       }
@@ -740,7 +761,7 @@
             score += (oldDist - newDist) * 26;
 
             // Bonus for pointing toward upcoming bend
-            const nh = headingFromVelocity(vx, vy, car.fx, car.fy);
+            const nh = trackHeadingAt(nx, ny, car.fx, car.fy);
             const dirX = nextTarget.x - nx;
             const dirY = nextTarget.y - ny;
             const dirMag = Math.hypot(dirX, dirY) || 1;
@@ -839,7 +860,9 @@
         const { vx, vy, speed } = computeNewVelocity(car, move.throttle, move.steer);
         let newX = car.x + vx;
         let newY = car.y + vy;
-        let newHeading = headingFromVelocity(vx, vy, car.fx, car.fy);
+        let newHeading = isInsideGrid(newX, newY)
+          ? trackHeadingAt(newX, newY, car.fx, car.fy)
+          : headingFromVelocity(vx, vy, car.fx, car.fy);
 
         // Player collision check: disallow move and let player redo
         if (car.isPlayer) {
@@ -914,6 +937,10 @@
                 wentOff = true;
               } else if (c.status === 'FINISHED') {
                 logMsg = `${c.name} crossed the finish line!`;
+              } else if (transition.newVx === 0 && transition.newVy === 0) {
+                logMsg = c.isPlayer
+                  ? `${c.name} stayed at (${c.x}, ${c.y}) • Speed 0. Pick Accel (+1) to move!`
+                  : `${c.name} held position at (${c.x}, ${c.y}) • Speed 0.`;
               } else {
                 logMsg = `${c.name} moved to (${c.x}, ${c.y}) • Speed ${c.speed}.`;
               }
