@@ -406,7 +406,8 @@
         <li><strong>Sequential Turns:</strong> Cars move one at a time in F1 grid order, starting with <em>You (Blue)</em> on Pole Position (P1).</li>
         <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. If your chosen move lands on another car, it is disallowed so you can adjust Throttle/Steering and redo your move.</li>
         <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass costs <strong>2 turns</strong>. After the second skipped turn, your car is moved to the nearest open road square at <strong>velocity (0, 0)</strong>.</li>
-        <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over).</li>
+        <li><strong>Equal-Turns Finish &amp; Tie-Breaker:</strong> When a car crosses the finish line, the current round continues until all players have had an equal number of turns (skipped turns still count). If multiple cars finish on that round, the car farthest past the line on the x-axis wins (equal x = tie).</li>
+        <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over) unless you crossed the finish line on that move.</li>
       </ul>
       <button id="gotItRulesBtn" type="button" class="commit-btn w-full mt-5 py-2.5 rounded-xl font-bold text-white text-sm">
         Got It — Let's Race!
@@ -628,6 +629,7 @@
       let aiTurnTimeout = null;
       let inMainMenu = true;
       let gameOver = false;
+      let finalRoundActive = false;
       let isAnimating = false;
       let animState = null;
 
@@ -672,7 +674,8 @@
             skipNextTurn: false,
             skipTurnsRemaining: 0,
             status: 'OK', // OK | SKIP | CRASHED | FINISHED
-            finishedTurn: null
+            finishedTurn: null,
+            finishX: null
           }
         ];
 
@@ -701,7 +704,8 @@
             skipNextTurn: false,
             skipTurnsRemaining: 0,
             status: 'OK',
-            finishedTurn: null
+            finishedTurn: null,
+            finishX: null
           });
         }
 
@@ -862,6 +866,7 @@
             if (car.lap >= totalLaps) {
               car.status = 'FINISHED';
               car.finishedTurn = turnNumber;
+              car.finishX = car.x;
               car.totalProgress = totalLaps * wpCount;
             } else {
               car.lap += 1;
@@ -990,67 +995,77 @@
           if (a.status === 'FINISHED' && b.status !== 'FINISHED') return -1;
           if (b.status === 'FINISHED' && a.status !== 'FINISHED') return 1;
           if (a.status === 'FINISHED' && b.status === 'FINISHED') {
-            return (a.finishedTurn || 0) - (b.finishedTurn || 0);
+            const turnDiff = (a.finishedTurn || 0) - (b.finishedTurn || 0);
+            if (turnDiff !== 0) return turnDiff;
+            return (b.finishX ?? b.x) - (a.finishX ?? a.x);
           }
           if (a.status === 'CRASHED' && b.status !== 'CRASHED') return 1;
           if (b.status === 'CRASHED' && a.status !== 'CRASHED') return -1;
           return b.totalProgress - a.totalProgress;
         });
       }
+      function resolveFinalRound() {
+        gameOver = true;
+        finalRoundActive = false;
+        clearAiTimer();
 
-      function showOverlay(icon, title, message, borderClass = 'border-slate-600') {
-        const modal = document.getElementById('overlayModal');
-        const box = document.getElementById('overlayBox');
-        document.getElementById('overlayIcon').textContent = icon;
-        document.getElementById('overlayTitle').textContent = title;
-        document.getElementById('overlayMessage').textContent = message;
-        box.className = `bg-slate-900 border-2 ${borderClass} rounded-2xl p-6 max-w-md w-full text-center shadow-2xl`;
+        const finishers = cars
+          .filter(c => c.status === 'FINISHED')
+          .sort((a, b) => (b.finishX ?? b.x) - (a.finishX ?? a.x));
 
-        const sorted = getSortedStandings();
-        const standingsEl = document.getElementById('overlayStandings');
-        standingsEl.innerHTML = sorted.map((c, idx) => `
-          <div class="flex items-center justify-between">
-            <span class="flex items-center gap-1.5 font-semibold text-slate-100">
-              <span class="text-slate-400 font-mono-tech">${idx + 1}.</span>
-              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${c.color}"></span>
-              ${c.name}
-            </span>
-            <span class="font-mono-tech text-[11px] text-slate-400">
-              Lap ${c.lap}/${totalLaps} &bull; ${c.status}
-            </span>
-          </div>
-        `).join('');
+        const topDist = (finishers[0].finishX ?? finishers[0].x) - track.startX;
+        const winners = finishers.filter(c => ((c.finishX ?? c.x) - track.startX) === topDist);
 
-        modal.classList.remove('hidden');
+        if (winners.length > 1) {
+          const names = winners.map(w => w.name).join(' & ');
+          if (winners.some(w => w.isPlayer)) spawnConfetti();
+          showOverlay(
+            '🤝',
+            "It's a Tie!",
+            `${names} both finished +${topDist} sq past the line on Turn ${turnNumber}!`,
+            'border-sky-400'
+          );
+          return;
+        }
+
+        const winner = winners[0];
+        if (winner.isPlayer) {
+          spawnConfetti();
+          const isSolo = aiCount === 0;
+          showOverlay(
+            '🏆',
+            isSolo ? 'Course Complete!' : 'Victory!',
+            isSolo
+              ? `You completed ${track.name} in ${turnNumber} turns (+${topDist} sq past the line)!`
+              : finishers.length > 1
+                ? `You won the photo finish at +${topDist} sq past the line on Turn ${turnNumber}!`
+                : `You conquered ${track.name} in ${turnNumber} turns!`,
+            'border-emerald-400'
+          );
+        } else {
+          showOverlay(
+            '🏁',
+            `${winner.name} Wins!`,
+            finishers.length > 1
+              ? `${winner.name} won the photo finish at +${topDist} sq past the line on Turn ${turnNumber}!`
+              : `${winner.name} crossed the finish line on Turn ${turnNumber}.`,
+            'border-amber-400'
+          );
+        }
       }
 
       function checkRaceEnd(movedCar) {
         if (movedCar.isPlayer && movedCar.status === 'CRASHED') {
           gameOver = true;
+          finalRoundActive = false;
           clearAiTimer();
           triggerOffTrackFX();
           showOverlay('💥', 'Car Crashed!', `You flew off the 40×24 grid on Turn ${turnNumber}. Try braking earlier before corners!`, 'border-red-500');
           return true;
         }
 
-        if (movedCar.status === 'FINISHED') {
-          gameOver = true;
-          clearAiTimer();
-          if (movedCar.isPlayer) {
-            spawnConfetti();
-            const isSolo = aiCount === 0;
-            showOverlay(
-              '🏆',
-              isSolo ? 'Course Complete!' : 'Victory!',
-              isSolo
-                ? `You completed ${track.name} in ${turnNumber} turns!`
-                : `You conquered ${track.name} in ${turnNumber} turns!`,
-              'border-emerald-400'
-            );
-          } else {
-            showOverlay('🏁', `${movedCar.name} Wins!`, `${movedCar.name} crossed the finish line first on Turn ${turnNumber}.`, 'border-amber-400');
-          }
-          return true;
+        if (movedCar.status === 'FINISHED' && !finalRoundActive) {
+          finalRoundActive = true;
         }
 
         return false;
@@ -1059,11 +1074,12 @@
       function advanceToNextCar() {
         if (inMainMenu || gameOver) return;
 
+        let wrapped = false;
         let checked = 0;
         do {
           activeCarIdx = (activeCarIdx + 1) % cars.length;
           if (activeCarIdx === 0) {
-            turnNumber += 1;
+            wrapped = true;
           }
           checked += 1;
         } while (
@@ -1071,8 +1087,26 @@
           (cars[activeCarIdx].status === 'CRASHED' || cars[activeCarIdx].status === 'FINISHED')
         );
 
+        // Once everyone has taken an equal number of turns after a finisher, end the race
+        if (wrapped) {
+          if (finalRoundActive) {
+            resolveFinalRound();
+            updateUI('Race finished — final round complete!');
+            draw(1);
+            return;
+          }
+          turnNumber += 1;
+        }
+
         const active = cars[activeCarIdx];
-        if (!active) return;
+        if (!active || active.status === 'CRASHED' || active.status === 'FINISHED') {
+          if (finalRoundActive) {
+            resolveFinalRound();
+            updateUI('Race finished!');
+            draw(1);
+          }
+          return;
+        }
 
         if (!active.isPlayer) {
           updateUI(`${active.name} is planning a move...`);
@@ -1160,7 +1194,11 @@
 
               updateWaypoints(car, startX, startY);
             } else {
-              car.status = 'CRASHED';
+              // Crossing the finish line while flying out of bounds still counts!
+              updateWaypoints(car, startX, startY);
+              if (car.status !== 'FINISHED') {
+                car.status = 'CRASHED';
+              }
             }
           } finally {
             isAnimating = false;
@@ -1170,7 +1208,10 @@
           draw(1);
 
           let logMsg;
-          if (car.status === 'CRASHED') {
+          if (car.status === 'FINISHED') {
+            const dist = (car.finishX ?? car.x) - track.startX;
+            logMsg = `${car.name} crossed the line (+${dist} sq)!${finalRoundActive ? '' : ' Final round!'}`;
+          } else if (car.status === 'CRASHED') {
             logMsg = `${car.name} crashed off the grid!`;
           } else if (car.status === 'SKIP') {
             logMsg = `${car.name} went off track at (${car.x}, ${car.y}) — loses 2 turns!`;
@@ -1277,6 +1318,8 @@
         const activeTurnText = document.getElementById('activeTurnText');
         if (gameOver) {
           activeTurnText.textContent = 'Race Over';
+        } else if (finalRoundActive && activeCar) {
+          activeTurnText.textContent = `FINAL ROUND • ${activeCar.isPlayer ? 'Your Turn' : activeCar.name + "'s Turn..."}`;
         } else if (activeCar && activeCar.isPlayer) {
           activeTurnText.textContent = 'Your Turn (Blue)';
         } else if (activeCar) {
@@ -1616,6 +1659,7 @@
         turnNumber = 1;
         activeCarIdx = 0;
         gameOver = false;
+        finalRoundActive = false;
         isAnimating = false;
         animState = null;
         selectedThrottle = 1;
