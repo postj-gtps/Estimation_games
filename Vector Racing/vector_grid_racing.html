@@ -62,61 +62,61 @@
       color: #fff;
       box-shadow: 0 0 14px rgba(148, 163, 184, 0.35);
     }
-    .btn-steer-active[data-val="1"] {
-      background: linear-gradient(135deg, #f59e0b, #b45309);
-      border-color: #fcd34d;
-      color: #fff;
-      box-shadow: 0 0 14px rgba(245, 158, 11, 0.5);
-    }
-    .commit-btn {
-      background: linear-gradient(135deg, #2563eb, #0ea5e9);
-      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.4);
-      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
-    }
-    .commit-btn:hover:not(:disabled) {
-      filter: brightness(1.1);
-      transform: translateY(-1px);
-    }
-    .commit-btn:active:not(:disabled) {
-      transform: translateY(1px);
-    }
-    .commit-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      box-shadow: none;
-    }
-    /* Subtle screen shake on off-track / blocked */
-    @keyframes shake {
-      0%, 100% { transform: translate(0, 0); }
-      20% { transform: translate(-5px, 2px); }
-      40% { transform: translate(5px, -2px); }
-      60% { transform: translate(-4px, -1px); }
-      80% { transform: translate(4px, 1px); }
-    }
-    .shake-hit {
-      animation: shake 0.35s ease;
-    }
-    /* Active turn badge pulse */
-    .turn-pill-active {
-      border-color: #38bdf8 !important;
-      background: rgba(14, 165, 233, 0.2) !important;
-      color: #ffffff !important;
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
-    }
-    /* Confetti particles */
-    .confetti-piece {
-      position: fixed;
-      width: 10px;
-      height: 10px;
-      top: -12px;
-      z-index: 60;
-      pointer-events: none;
-      animation: confettiFall linear forwards;
-    }
-    @keyframes confettiFall {
-      to {
-        transform: translateY(105vh) rotate(720deg);
-        opacity: 0;
+      function distPointToSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function updateWaypoints(car, prevX, prevY) {
+        if (car.status === 'CRASHED' || car.status === 'FINISHED') return;
+
+        const wpCount = track.waypoints.length;
+
+        // Advance through any waypoints touched along the full movement segment
+        let advanced = true;
+        while (advanced && car.nextWaypoint !== 0) {
+          advanced = false;
+          const target = track.waypoints[car.nextWaypoint];
+          const segDist = distPointToSegment(target.x, target.y, prevX, prevY, car.x, car.y);
+          if (segDist <= track.halfWidth + 2.8) {
+            car.nextWaypoint = (car.nextWaypoint + 1) % wpCount;
+            advanced = true;
+          }
+        }
+
+        // Check finish-line crossing on the SAME move once nextWaypoint === 0
+        if (car.nextWaypoint === 0) {
+          const crossedX = prevX < track.startX && car.x >= track.startX;
+          let yAtLine = car.y;
+          if (crossedX && car.x !== prevX) {
+            const frac = (track.startX - prevX) / (car.x - prevX);
+            yAtLine = prevY + frac * (car.y - prevY);
+          }
+          const crossedLine = crossedX && Math.abs(yAtLine - track.startY) <= track.halfWidth + 2.2;
+          if (crossedLine) {
+            if (car.lap >= totalLaps) {
+              car.status = 'FINISHED';
+              car.finishedTurn = turnNumber;
+              car.totalProgress = totalLaps * wpCount;
+            } else {
+              car.lap += 1;
+              car.nextWaypoint = 1;
+              car.totalProgress = (car.lap - 1) * wpCount;
+            }
+            return;
+          }
+        }
+
+        // Compute continuous progress for standings
+        const completed = car.nextWaypoint === 0 ? wpCount - 0.1 : car.nextWaypoint - 1;
+        const nextWp = track.waypoints[car.nextWaypoint];
+        const nextDist = Math.hypot(car.x - nextWp.x, car.y - nextWp.y);
+        const frac = Math.max(0, 1 - nextDist / 12);
+        car.totalProgress = (car.lap - 1) * wpCount + completed + frac;
       }
     }
   </style>
@@ -1132,7 +1132,7 @@
                 car.status = 'OK';
               }
 
-              updateWaypoints(car, startX);
+              updateWaypoints(car, startX, startY);
             } else {
               car.status = 'CRASHED';
             }
