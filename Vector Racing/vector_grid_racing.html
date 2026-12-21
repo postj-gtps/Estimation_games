@@ -140,6 +140,17 @@
         <option value="3">3 Laps</option>
       </select>
 
+      <!-- AI Opponents Selector (0 = Solo, up to 5 AI) -->
+      <select id="aiCountSelect" aria-label="Select AI Opponents"
+        class="bg-slate-800 border border-slate-600 text-slate-100 text-xs sm:text-sm font-semibold rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
+        <option value="0">0 AI (Solo)</option>
+        <option value="1">1 AI</option>
+        <option value="2" selected>2 AI</option>
+        <option value="3">3 AI</option>
+        <option value="4">4 AI</option>
+        <option value="5">5 AI</option>
+      </select>
+
       <button id="rulesBtn" type="button"
         class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 transition">
         Rules
@@ -189,10 +200,8 @@
 
       <!-- Compact Legend -->
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
-        <div class="flex flex-wrap items-center gap-3">
+        <div id="legendList" class="flex flex-wrap items-center gap-3">
           <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block ring-2 ring-blue-300/40"></span> You (Blue)</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span> AI Red</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> AI Amber</span>
         </div>
         <div class="font-mono-tech text-[10px] sm:text-[11px] text-slate-400">
           Grid: 40&times;24 (ticks every 5) &bull; +x East, +y South &bull; Clockwise from 12 o'clock
@@ -483,11 +492,11 @@
           }
         }
 
-        // Guarantee clean 12 o'clock starting grid around startPoint
+        // Guarantee clean 12 o'clock starting grid around startPoint (fits 6-car F1 staggered grid)
         const sx = Math.round(def.startPoint.x);
         const sy = Math.round(def.startPoint.y);
         for (let r = sy - 1; r <= sy + 1; r++) {
-          for (let c = sx - 3; c <= sx + 3; c++) {
+          for (let c = sx - 6; c <= sx + 3; c++) {
             if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
               road[r][c] = true;
             }
@@ -530,10 +539,11 @@
 
       let currentTrackKey = 'gp';
       let totalLaps = 1;
+      let aiCount = 2;
       let track = buildTrack(currentTrackKey);
 
       let turnNumber = 1;
-      let activeCarIdx = 0; // Sequential turn index: 0 = Player, 1 = AI Red, 2 = AI Amber
+      let activeCarIdx = 0; // Sequential turn index: 0 = Player (Pole), 1..N = AI
       let aiTurnTimeout = null;
       let gameOver = false;
       let isAnimating = false;
@@ -545,10 +555,31 @@
       let confetti = [];
       let confettiActive = false;
 
+      const AI_ROSTER = [
+        { id: 'ai_red',     name: 'AI Red',     color: '#ef4444', accent: '#fca5a5', glow: 'rgba(239, 68, 68, 0.6)' },
+        { id: 'ai_amber',   name: 'AI Amber',   color: '#f59e0b', accent: '#fcd34d', glow: 'rgba(245, 158, 11, 0.6)' },
+        { id: 'ai_emerald', name: 'AI Emerald', color: '#10b981', accent: '#6ee7b7', glow: 'rgba(16, 185, 129, 0.6)' },
+        { id: 'ai_purple',  name: 'AI Purple',  color: '#a855f7', accent: '#d8b4fe', glow: 'rgba(168, 85, 247, 0.6)' },
+        { id: 'ai_cyan',    name: 'AI Cyan',    color: '#06b6d4', accent: '#67e8f9', glow: 'rgba(6, 182, 212, 0.6)' }
+      ];
+
       function createCars() {
         const sx = track.startX;
         const sy = track.startY;
-        return [
+        const topRow = Math.max(1, sy - 1);
+        const botRow = Math.min(ROWS - 2, sy + 1);
+
+        // F1-style staggered 2-row grid behind the start line (Player always on Pole / P1)
+        const gridSlots = [
+          { x: sx,     y: topRow }, // P1 - Pole (Player)
+          { x: sx - 1, y: botRow }, // P2
+          { x: sx - 2, y: topRow }, // P3
+          { x: sx - 3, y: botRow }, // P4
+          { x: sx - 4, y: topRow }, // P5
+          { x: sx - 5, y: botRow }  // P6
+        ];
+
+        const list = [
           {
             id: 'player',
             name: 'You (Blue)',
@@ -556,8 +587,8 @@
             color: '#3b82f6',
             accent: '#93c5fd',
             glow: 'rgba(59, 130, 246, 0.7)',
-            x: sx,
-            y: sy,
+            x: gridSlots[0].x,
+            y: gridSlots[0].y,
             vx: 0,
             vy: 0,
             speed: 0,
@@ -568,51 +599,38 @@
             lap: 1,
             nextWpIdx: 1,
             progressScore: 0,
-            trail: [{ x: sx, y: sy }]
-          },
-          {
-            id: 'ai_red',
-            name: 'AI Red',
-            isPlayer: false,
-            color: '#ef4444',
-            accent: '#fca5a5',
-            glow: 'rgba(239, 68, 68, 0.6)',
-            x: sx,
-            y: Math.max(1, sy - 1),
-            vx: 0,
-            vy: 0,
-            speed: 0,
-            fx: 1,
-            fy: 0,
-            status: 'OK',
-            skipNextTurn: false,
-            lap: 1,
-            nextWpIdx: 1,
-            progressScore: 0,
-            trail: [{ x: sx, y: Math.max(1, sy - 1) }]
-          },
-          {
-            id: 'ai_amber',
-            name: 'AI Amber',
-            isPlayer: false,
-            color: '#f59e0b',
-            accent: '#fcd34d',
-            glow: 'rgba(245, 158, 11, 0.6)',
-            x: sx,
-            y: Math.min(ROWS - 2, sy + 1),
-            vx: 0,
-            vy: 0,
-            speed: 0,
-            fx: 1,
-            fy: 0,
-            status: 'OK',
-            skipNextTurn: false,
-            lap: 1,
-            nextWpIdx: 1,
-            progressScore: 0,
-            trail: [{ x: sx, y: Math.min(ROWS - 2, sy + 1) }]
+            trail: [{ x: gridSlots[0].x, y: gridSlots[0].y }]
           }
         ];
+
+        const count = clamp(aiCount, 0, AI_ROSTER.length);
+        for (let i = 0; i < count; i++) {
+          const def = AI_ROSTER[i];
+          const slot = gridSlots[i + 1];
+          list.push({
+            id: def.id,
+            name: def.name,
+            isPlayer: false,
+            color: def.color,
+            accent: def.accent,
+            glow: def.glow,
+            x: slot.x,
+            y: slot.y,
+            vx: 0,
+            vy: 0,
+            speed: 0,
+            fx: 1,
+            fy: 0,
+            status: 'OK',
+            skipNextTurn: false,
+            lap: 1,
+            nextWpIdx: 1,
+            progressScore: 0,
+            trail: [{ x: slot.x, y: slot.y }]
+          });
+        }
+
+        return list;
       }
 
       // ============================================================
@@ -692,24 +710,33 @@
       }
 
       // Advance ordered waypoints & detect lap completion
-      function updateWaypoints(car) {
+      function updateWaypoints(car, prevX = car.x) {
         const wps = track.waypoints;
         const n = wps.length;
         // Allow advancing up to 3 waypoints per fast turn
         for (let step = 0; step < 3; step++) {
           const wp = wps[car.nextWpIdx];
-          const dist = Math.hypot(car.x - wp.x, car.y - wp.y);
-          if (dist <= track.halfWidth + 2.8) {
-            if (car.nextWpIdx === 0) {
+          if (car.nextWpIdx === 0) {
+            // Require actually crossing the start/finish line (x >= startX) clockwise
+            const crossedLine = prevX < track.startX && car.x >= track.startX &&
+              Math.abs(car.y - track.startY) <= track.halfWidth + 2.5;
+            if (crossedLine) {
               if (car.lap >= totalLaps) {
                 car.status = 'FINISHED';
               } else {
                 car.lap++;
               }
+              car.nextWpIdx = 1;
+            } else {
+              break;
             }
-            car.nextWpIdx = (car.nextWpIdx + 1) % n;
           } else {
-            break;
+            const dist = Math.hypot(car.x - wp.x, car.y - wp.y);
+            if (dist <= track.halfWidth + 2.8) {
+              car.nextWpIdx = (car.nextWpIdx + 1) % n;
+            } else {
+              break;
+            }
           }
         }
         // Compute continuous progress score for standings
@@ -929,7 +956,7 @@
               c.status = 'CRASHED';
               logMsg = `${c.name} CRASHED off grid!`;
             } else {
-              updateWaypoints(c);
+              updateWaypoints(c, transition.fromX);
               if (c.status !== 'FINISHED' && !isOnRoad(c.x, c.y)) {
                 c.skipNextTurn = true;
                 c.status = 'SKIP';
@@ -1053,7 +1080,11 @@
         if (winner) {
           gameOver = true;
           if (winner.isPlayer) {
-            showEndModal('🏆', 'Victory!', `You conquered ${track.name} in ${turnNumber - 1} turns!`, false);
+            if (cars.length === 1) {
+              showEndModal('🏆', 'Course Complete!', `You completed ${totalLaps} lap${totalLaps > 1 ? 's' : ''} on ${track.name} in ${turnNumber} turns!`, false);
+            } else {
+              showEndModal('🏆', 'Victory!', `You conquered ${track.name} in ${turnNumber} turns!`, false);
+            }
             spawnConfetti();
           } else {
             showEndModal('🏁', `${winner.name} Wins!`, `${winner.name} crossed the checkered line first on ${track.name}.`, true);
@@ -1288,13 +1319,21 @@
       function updateUI(logMsg = '') {
         const player = cars.find(c => c.isPlayer);
         const activeCar = cars[activeCarIdx] || player;
-        document.getElementById('turnBadge').textContent = `Turn ${turnNumber}`;
+
         document.getElementById('lapBadge').textContent = `Lap ${Math.min(player.lap, totalLaps)}/${totalLaps}`;
+        document.getElementById('turnBadge').textContent = `Turn ${turnNumber}`;
+
+        document.getElementById('legendList').innerHTML = cars.map(c => `
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full inline-block ${c.isPlayer ? 'ring-2 ring-blue-300/40' : ''}" style="background:${c.color}"></span>
+            ${c.name}
+          </span>
+        `).join('');
 
         // Update Sequential Turn Order bar
         document.getElementById('turnOrderBar').innerHTML = cars.map((c, idx) => {
           const isActive = !gameOver && idx === activeCarIdx && c.status !== 'CRASHED' && c.status !== 'FINISHED';
-          const shortName = c.isPlayer ? 'You' : c.name.replace('AI ', '');
+          const shortName = c.isPlayer ? 'You (P1)' : c.name.replace('AI ', '');
           return `
             <span class="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border border-slate-700 bg-slate-900 text-slate-400 transition ${isActive ? 'turn-pill-active' : ''}">
               <span class="w-2 h-2 rounded-full" style="background:${c.color}"></span>
@@ -1359,10 +1398,12 @@
         confetti = [];
         currentTrackKey = document.getElementById('trackSelect').value;
         totalLaps = parseInt(document.getElementById('lapSelect').value, 10) || 1;
+        aiCount = parseInt(document.getElementById('aiCountSelect').value, 10);
+        if (Number.isNaN(aiCount)) aiCount = 2;
         track = buildTrack(currentTrackKey);
         cars = createCars();
         turnNumber = 1;
-        activeCarIdx = 0;
+        activeCarIdx = 0; // Player always starts on pole and moves first
         gameOver = false;
         isAnimating = false;
         animState = null;
@@ -1372,7 +1413,10 @@
           b.classList.toggle('btn-steer-active', parseInt(b.dataset.val, 10) === 0);
         });
         document.getElementById('overlayModal').classList.add('hidden');
-        updateUI(`Track: ${track.name} • Sequential turns: You → AI Red → AI Amber`);
+        const orderLabel = cars.length === 1
+          ? 'Solo Time Trial — make it around the track!'
+          : `F1 Grid (${cars.length} cars) • You start P1 on Pole`;
+        updateUI(`Track: ${track.name} • ${orderLabel}`);
         draw(1);
       }
 
@@ -1400,6 +1444,7 @@
       document.getElementById('playAgainBtn').addEventListener('click', resetRace);
       document.getElementById('trackSelect').addEventListener('change', resetRace);
       document.getElementById('lapSelect').addEventListener('change', resetRace);
+      document.getElementById('aiCountSelect').addEventListener('change', resetRace);
 
       const rulesModal = document.getElementById('rulesModal');
       document.getElementById('rulesBtn').addEventListener('click', () => rulesModal.classList.remove('hidden'));
