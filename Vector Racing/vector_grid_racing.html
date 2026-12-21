@@ -229,28 +229,7 @@
 
       <!-- Player Vector Readout -->
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
-        <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Blue Car Vector</h2>
-        <div class="grid grid-cols-2 gap-1.5 font-mono-tech text-[11px]">
-          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
-            <div class="text-[9px] text-slate-400 uppercase">Position</div>
-            <div id="readoutPos" class="text-xs sm:text-sm font-bold text-white">(0, 0)</div>
-          </div>
-          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
-            <div class="text-[9px] text-slate-400 uppercase">Velocity (vx,vy)</div>
-            <div id="readoutVel" class="text-xs sm:text-sm font-bold text-sky-300">(0, 0)</div>
-          </div>
-          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
-            <div class="text-[9px] text-slate-400 uppercase">Facing</div>
-            <div id="readoutHeading" class="text-xs sm:text-sm font-bold text-amber-300">&rarr; E (+1,0)</div>
-          </div>
-          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
-            <div class="text-[9px] text-slate-400 uppercase">Speed</div>
-            <div id="readoutSpeed" class="text-xs sm:text-sm font-bold text-emerald-300">0 sq/turn</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- On-Screen Inputs (No Grid Clicking) -->
+        <!-- On-Screen Inputs (No Grid Clicking) -->
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
         <div id="skipNotice" class="hidden mb-2.5 bg-amber-500/20 border border-amber-400/70 text-amber-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
           ⚠️ OFF TRACK — SKIP TURN<br>
@@ -262,42 +241,63 @@
           <span id="blockedMsg" class="font-normal opacity-95">That space is occupied. Redo your move!</span>
         </div>
 
-        <!-- Throttle -->
+        <!-- 2 Action Point (AP) Status Bar -->
+        <div class="mb-2.5 bg-slate-950/70 border border-slate-700 rounded-xl p-2">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Action Points</span>
+            <div class="flex items-center gap-1.5">
+              <span id="apCounter" class="font-mono-tech text-[11px] font-bold text-sky-300 bg-sky-500/15 border border-sky-400/40 px-2 py-0.5 rounded-lg">0 / 2 AP</span>
+              <button id="clearApBtn" type="button"
+                class="text-[10px] font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-600 px-2 py-0.5 rounded-lg transition">
+                Clear
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 font-mono-tech text-[11px]">
+            <div id="apSlot0" class="text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500">AP 1: Empty</div>
+            <div id="apSlot1" class="text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500">AP 2: Empty</div>
+          </div>
+          <div id="apNetReadout" class="mt-1.5 text-center font-mono-tech text-[10px] text-slate-400">
+            Net: ΔSpeed 0 &bull; ΔSteer 0
+          </div>
+        </div>
+
+        <!-- Throttle Actions (spend 1 AP per click; click twice for Double!) -->
         <div class="mb-2.5">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">1. Throttle</div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">1. Throttle (1 AP each)</div>
           <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" data-val="-1"
-              class="throttle-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
+            <button type="button" data-action="brake" data-val="-1"
+              class="ap-btn throttle-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
               Brake<br><span class="font-mono-tech text-[10px] opacity-80">(-1)</span>
             </button>
-            <button type="button" data-val="0"
-              class="throttle-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
+            <button type="button" data-action="coast" data-val="0"
+              class="ap-btn throttle-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
               Coast<br><span class="font-mono-tech text-[10px] opacity-80">(0)</span>
             </button>
-            <button type="button" data-val="1"
-              class="throttle-btn btn-throttle-active border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
+            <button type="button" data-action="accel" data-val="1"
+              class="ap-btn throttle-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
               Accel<br><span class="font-mono-tech text-[10px] opacity-80">(+1)</span>
             </button>
           </div>
         </div>
 
-        <!-- Car-Relative Steering -->
+        <!-- Car-Relative Steering Actions (spend 1 AP per click; click twice for Double!) -->
         <div class="mb-3">
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Steering (Car-Relative)</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Steering (1 AP each)</span>
             <span class="text-[9px] font-mono-tech text-amber-300/90 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">Auto-centers to 0</span>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" data-val="-1"
-              class="steer-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
+            <button type="button" data-action="left" data-val="-1"
+              class="ap-btn steer-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
               &#8624; Left
             </button>
-            <button type="button" data-val="0"
-              class="steer-btn btn-steer-active border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
+            <button type="button" data-action="straight" data-val="0"
+              class="ap-btn steer-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
               &uarr; Straight
             </button>
-            <button type="button" data-val="1"
-              class="steer-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
+            <button type="button" data-action="right" data-val="1"
+              class="ap-btn steer-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
               Right &#8625;
             </button>
           </div>
@@ -306,11 +306,11 @@
         <!-- Commit Move Button -->
         <button id="commitBtn" type="button"
           class="commit-btn w-full py-3 rounded-xl font-extrabold text-white text-sm tracking-wide uppercase">
-          Commit Move
+          Spend 2 AP
         </button>
 
         <div id="turnLog" class="mt-2 text-[11px] text-slate-400 text-center min-h-[16px]">
-          Predict your vector, then press Commit Move!
+          Spend 2 AP to preview your move, then press Commit Move!
         </div>
       </div>
 
@@ -377,6 +377,18 @@
             </select>
           </div>
         </div>
+
+        <!-- AI Difficulty -->
+        <div>
+          <label for="aiDifficultySelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            AI Difficulty
+          </label>
+          <select id="aiDifficultySelect" aria-label="Select AI Difficulty"
+            class="w-full bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
+            <option value="easy">Easy (9 Standard Moves)</option>
+            <option value="normal" selected>Normal (13 Moves incl. Double AP)</option>
+          </select>
+        </div>
       </div>
 
       <div class="mt-6 flex flex-col gap-2">
@@ -400,11 +412,12 @@
         <button id="closeRulesBtn" type="button" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
       </div>
       <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
-        <li><strong>Live Move Preview:</strong> Selecting a Throttle &amp; Steering combination shows a dotted line and translucent ghost car at your landing spot, oriented to the direction it will face. Cyan means on-track, amber means off-track, and red means blocked or out of bounds.</li>
-        <li><strong>Additive Throttle:</strong> <em>Accelerate (+1)</em> increases forward speed, <em>Coast (0)</em> keeps momentum, and <em>Brake (-1)</em> slows forward speed (clamped at 0 — no reversing).</li>
-        <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road—just like changing lanes!</li>
+        <li><strong>2 Action Points (AP) Per Turn:</strong> Spend exactly <strong>2 AP</strong> each turn across Throttle (<em>Brake -1, Coast 0, Accel +1</em>) and Steering (<em>Left -1, Straight 0, Right +1</em>). Click the same button twice to perform a double move: <strong>Double Accel (+2)</strong>, <strong>Double Brake (-2)</strong>, <strong>Double Left (-2)</strong>, or <strong>Double Right (+2)</strong>!</li>
+        <li><strong>Live Move Preview:</strong> As you spend AP, a dotted line and translucent ghost car show where your car will land and which direction it will face. Cyan means on-track, amber means off-track, and red means blocked or out of bounds.</li>
+        <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road.</li>
+        <li><strong>AI Difficulty:</strong> <em>Easy AI</em> is limited to the 9 standard moves (no double AP). <em>Normal AI</em> can use all 13 moves including double throttle and double steering.</li>
         <li><strong>Sequential Turns:</strong> Cars move one at a time in F1 grid order, starting with <em>You (Blue)</em> on Pole Position (P1).</li>
-        <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. If your chosen move lands on another car, it is disallowed so you can adjust Throttle/Steering and redo your move.</li>
+        <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. If your chosen move lands on another car, it is disallowed so you can click Clear and redo your move.</li>
         <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass costs <strong>2 turns</strong>. After the second skipped turn, your car is moved to the nearest open road square at <strong>velocity (0, 0)</strong>.</li>
         <li><strong>Equal-Turns Finish &amp; Tie-Breaker:</strong> When a car crosses the finish line, the current round continues until all players have had an equal number of turns (skipped turns still count). If multiple cars finish on that round, the car farthest past the line on the x-axis wins (equal x = tie).</li>
         <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over) unless you crossed the finish line on that move.</li>
@@ -622,6 +635,7 @@
       let currentTrackKey = 'gp';
       let totalLaps = 1;
       let aiCount = 2;
+      let aiDifficulty = 'normal'; // 'easy' (9 moves) | 'normal' (13 moves)
       let track = buildTrack(currentTrackKey);
 
       let turnNumber = 1;
@@ -633,9 +647,29 @@
       let isAnimating = false;
       let animState = null;
 
-      let selectedThrottle = 1; // -1 Brake, 0 Coast, 1 Accel
-      let selectedSteer = 0;    // -1 Left, 0 Straight, 1 Right (auto-centers to 0)
+      // 2 Action Point (AP) selection state
+      const ACTION_META = {
+        brake:    { label: 'Brake (-1)',    kind: 'throttle', val: -1 },
+        coast:    { label: 'Coast (0)',     kind: 'throttle', val: 0 },
+        accel:    { label: 'Accel (+1)',    kind: 'throttle', val: 1 },
+        left:     { label: 'Left (↰)',      kind: 'steer',    val: -1 },
+        straight: { label: 'Straight (↑)',  kind: 'steer',    val: 0 },
+        right:    { label: 'Right (↱)',     kind: 'steer',    val: 1 }
+      };
+      let selectedActions = []; // Array of up to 2 action keys from ACTION_META
       let cars = [];
+
+      function getNetActionDelta(actions = selectedActions) {
+        let throttle = 0;
+        let steer = 0;
+        for (const key of actions) {
+          const meta = ACTION_META[key];
+          if (!meta) continue;
+          if (meta.kind === 'throttle') throttle += meta.val;
+          else steer += meta.val;
+        }
+        return { throttle, steer };
+      }
 
       // ============================================================
       // HELPERS: CAR SETUP, HEADING & PHYSICS
@@ -889,8 +923,23 @@
       // AI MOVE SELECTION
       // ============================================================
       function chooseAIMove(aiCar) {
-        const throttles = [-1, 0, 1];
-        const steers = [-1, 0, 1];
+        // Easy AI: 9 standard moves (-1..+1 throttle, -1..+1 steer)
+        const candidates = [];
+        for (const t of [-1, 0, 1]) {
+          for (const s of [-1, 0, 1]) {
+            candidates.push({ t, s });
+          }
+        }
+        // Normal AI: unlocks the 4 double-AP moves (13 moves total)
+        if (aiDifficulty === 'normal') {
+          candidates.push(
+            { t: 2,  s: 0  }, // Double Accel
+            { t: -2, s: 0  }, // Double Brake
+            { t: 0,  s: -2 }, // Double Left
+            { t: 0,  s: 2  }  // Double Right
+          );
+        }
+
         const wpCount = track.waypoints.length;
         const lookIdx = (aiCar.nextWaypoint + 1) % wpCount;
         const wpNow = track.waypoints[aiCar.nextWaypoint];
@@ -901,48 +950,46 @@
         let best = null;
         let bestScore = -Infinity;
 
-        for (const t of throttles) {
-          for (const s of steers) {
-            const next = computeNewVelocity(aiCar, t, s);
-            const nx = aiCar.x + next.vx;
-            const ny = aiCar.y + next.vy;
+        for (const { t, s } of candidates) {
+          const next = computeNewVelocity(aiCar, t, s);
+          const nx = aiCar.x + next.vx;
+          const ny = aiCar.y + next.vy;
 
-            // Avoid flying off the map
-            if (!isInBounds(nx, ny)) continue;
-            // Disallow occupying same square as another active car
-            if (getOccupyingCar(nx, ny, aiCar.id)) continue;
+          // Avoid flying off the map
+          if (!isInBounds(nx, ny)) continue;
+          // Disallow occupying same square as another active car
+          if (getOccupyingCar(nx, ny, aiCar.id)) continue;
 
-            const onRoad = isOnRoad(nx, ny);
-            const distToGoal = Math.hypot(nx - goalX, ny - goalY);
-            const distToNow = Math.hypot(nx - wpNow.x, ny - wpNow.y);
+          const onRoad = isOnRoad(nx, ny);
+          const distToGoal = Math.hypot(nx - goalX, ny - goalY);
+          const distToNow = Math.hypot(nx - wpNow.x, ny - wpNow.y);
 
-            let score = -distToGoal * 1.4 - distToNow * 0.6;
-            if (!onRoad) {
-              score -= 18;
-            } else {
-              // Favor staying near center of road
-              score -= track.distField[ny][nx] * 0.6;
-            }
+          let score = -distToGoal * 1.4 - distToNow * 0.6;
+          if (!onRoad) {
+            score -= 18;
+          } else {
+            // Favor staying near center of road
+            score -= track.distField[ny][nx] * 0.6;
+          }
 
-            // Discourage sitting parked at speed 0
-            if (next.speed === 0 && s === 0) {
-              score -= 10;
-            }
+          // Discourage sitting parked at speed 0
+          if (next.speed === 0 && s === 0) {
+            score -= 10;
+          }
 
-            // Slight preference for smooth forward progress at reasonable speed
-            if (next.speed >= 1 && next.speed <= 4) {
-              score += next.speed * 0.9 * (aiCar.skill || 0.85);
-            } else if (next.speed > 4) {
-              score -= (next.speed - 4) * 1.5;
-            }
+          // Slight preference for smooth forward progress at reasonable speed
+          if (next.speed >= 1 && next.speed <= 4) {
+            score += next.speed * 0.9 * (aiCar.skill || 0.85);
+          } else if (next.speed > 4) {
+            score -= (next.speed - 4) * 1.5;
+          }
 
-            // Tiny deterministic-like jitter for variety between AI rivals
-            score += (Math.random() - 0.5) * (1.2 - (aiCar.skill || 0.85)) * 2.5;
+          // Tiny deterministic-like jitter for variety between AI rivals
+          score += (Math.random() - 0.5) * (1.2 - (aiCar.skill || 0.85)) * 2.5;
 
-            if (score > bestScore) {
-              bestScore = score;
-              best = { throttle: t, steer: s, next };
-            }
+          if (score > bestScore) {
+            bestScore = score;
+            best = { throttle: t, steer: s, next };
           }
         }
 
@@ -1282,7 +1329,14 @@
           return;
         }
 
-        const next = computeNewVelocity(activeCar, selectedThrottle, selectedSteer);
+        // Must spend both AP before committing
+        if (selectedActions.length < 2) {
+          updateUI(`Spend ${2 - selectedActions.length} more AP before committing!`);
+          return;
+        }
+
+        const { throttle, steer } = getNetActionDelta(selectedActions);
+        const next = computeNewVelocity(activeCar, throttle, steer);
         const targetX = activeCar.x + next.vx;
         const targetY = activeCar.y + next.vy;
 
@@ -1292,14 +1346,14 @@
           triggerOffTrackFX();
           const bn = document.getElementById('blockedNotice');
           document.getElementById('blockedMsg').textContent =
-            `(${targetX}, ${targetY}) is occupied by ${blocker.name}. Adjust Throttle/Steering and retry!`;
+            `(${targetX}, ${targetY}) is occupied by ${blocker.name}. Click Clear and adjust your 2 AP!`;
           bn.classList.remove('hidden');
           updateUI(`Blocked by ${blocker.name} at (${targetX}, ${targetY})!`);
           return;
         }
 
-        // Auto-center steering back to 0 (Straight) after committing move
-        selectedSteer = 0;
+        // Reset AP selections for the next turn (auto-centers steering)
+        selectedActions = [];
         syncButtonStyles();
 
         executeSingleCarMove(activeCar, next);
@@ -1309,14 +1363,50 @@
       // UI RENDERING
       // ============================================================
       function syncButtonStyles() {
-        document.querySelectorAll('.throttle-btn').forEach(btn => {
-          const val = parseInt(btn.dataset.val, 10);
-          btn.classList.toggle('btn-throttle-active', val === selectedThrottle);
+        const counts = {};
+        for (const key of selectedActions) {
+          counts[key] = (counts[key] || 0) + 1;
+        }
+
+        document.querySelectorAll('.ap-btn').forEach(btn => {
+          const action = btn.dataset.action;
+          const isThrottle = btn.classList.contains('throttle-btn');
+          const active = (counts[action] || 0) > 0;
+          if (isThrottle) {
+            btn.classList.toggle('btn-throttle-active', active);
+          } else {
+            btn.classList.toggle('btn-steer-active', active);
+          }
+          btn.style.boxShadow = (counts[action] || 0) >= 2
+            ? '0 0 0 2px #fde047, 0 0 18px rgba(253, 224, 71, 0.55)'
+            : '';
         });
-        document.querySelectorAll('.steer-btn').forEach(btn => {
-          const val = parseInt(btn.dataset.val, 10);
-          btn.classList.toggle('btn-steer-active', val === selectedSteer);
-        });
+
+        const apCounter = document.getElementById('apCounter');
+        if (apCounter) {
+          apCounter.textContent = `${selectedActions.length} / 2 AP`;
+        }
+
+        for (let i = 0; i < 2; i++) {
+          const slotEl = document.getElementById(`apSlot${i}`);
+          if (!slotEl) continue;
+          const key = selectedActions[i];
+          if (key && ACTION_META[key]) {
+            slotEl.textContent = `AP ${i + 1}: ${ACTION_META[key].label}`;
+            slotEl.className = 'text-center py-1.5 px-2 rounded-lg border border-sky-400/60 bg-sky-500/15 text-sky-200 font-bold';
+          } else {
+            slotEl.textContent = `AP ${i + 1}: Empty`;
+            slotEl.className = 'text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500';
+          }
+        }
+
+        const netEl = document.getElementById('apNetReadout');
+        if (netEl) {
+          const { throttle, steer } = getNetActionDelta(selectedActions);
+          const tStr = throttle > 0 ? `+${throttle}` : `${throttle}`;
+          const sStr = steer > 0 ? `+${steer}` : `${steer}`;
+          netEl.textContent = `Net: ΔSpeed ${tStr} • ΔSteer ${sStr}`;
+        }
       }
 
       function renderLegend() {
@@ -1401,7 +1491,8 @@
         }
 
         const commitBtn = document.getElementById('commitBtn');
-        commitBtn.disabled = !isPlayerTurn;
+        const hasFullAP = selectedActions.length === 2;
+        commitBtn.disabled = !isPlayerTurn || (!playerSkipping && !hasFullAP);
         if (gameOver) {
           commitBtn.textContent = 'Race Over';
         } else if (!isPlayerTurn && activeCar) {
@@ -1409,6 +1500,9 @@
         } else if (playerSkipping) {
           const left = player.skipTurnsRemaining > 0 ? player.skipTurnsRemaining : 2;
           commitBtn.textContent = `Skip Turn (${left} left)`;
+        } else if (!hasFullAP) {
+          const need = 2 - selectedActions.length;
+          commitBtn.textContent = `Spend ${need} More AP`;
         } else {
           commitBtn.textContent = 'Commit Move';
         }
@@ -1565,7 +1659,8 @@
           !(activePlayer.skipNextTurn || activePlayer.skipTurnsRemaining > 0 || activePlayer.status === 'SKIP');
 
         if (showPreview) {
-          const next = computeNewVelocity(activePlayer, selectedThrottle, selectedSteer);
+          const { throttle, steer } = getNetActionDelta(selectedActions);
+          const next = computeNewVelocity(activePlayer, throttle, steer);
           const gx = activePlayer.x + next.vx;
           const gy = activePlayer.y + next.vy;
           const fromPx = (activePlayer.x + 0.5) * cw;
@@ -1686,6 +1781,8 @@
         totalLaps = parseInt(document.getElementById('lapSelect').value, 10) || 1;
         aiCount = parseInt(document.getElementById('aiCountSelect').value, 10);
         if (Number.isNaN(aiCount)) aiCount = 2;
+        const diffEl = document.getElementById('aiDifficultySelect');
+        aiDifficulty = diffEl ? diffEl.value : 'normal';
 
         track = buildTrack(currentTrackKey);
         cars = createCars();
@@ -1695,15 +1792,14 @@
         finalRoundActive = false;
         isAnimating = false;
         animState = null;
-        selectedThrottle = 1;
-        selectedSteer = 0;
+        selectedActions = [];
 
         document.getElementById('overlayModal').classList.add('hidden');
         document.getElementById('blockedNotice').classList.add('hidden');
 
         syncButtonStyles();
         renderLegend();
-        updateUI('Predict your vector, then press Commit Move!');
+        updateUI('Spend 2 AP to preview your move, then press Commit Move!');
         draw(1);
       }
 
@@ -1726,20 +1822,31 @@
       // ============================================================
       // EVENT LISTENERS (Touch & Mouse)
       // ============================================================
-      document.querySelectorAll('.throttle-btn').forEach(btn => {
+      document.querySelectorAll('.ap-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          selectedThrottle = parseInt(btn.dataset.val, 10);
+          if (inMainMenu || gameOver || isAnimating) return;
+          const action = btn.dataset.action;
+          if (!ACTION_META[action]) return;
+
+          if (selectedActions.length >= 2) {
+            selectedActions = [action]; // Quick restart selection with new AP 1
+          } else {
+            selectedActions.push(action);
+          }
+
+          document.getElementById('blockedNotice').classList.add('hidden');
           syncButtonStyles();
+          updateUI();
           draw(1);
         });
       });
 
-      document.querySelectorAll('.steer-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          selectedSteer = parseInt(btn.dataset.val, 10);
-          syncButtonStyles();
-          draw(1);
-        });
+      document.getElementById('clearApBtn').addEventListener('click', () => {
+        selectedActions = [];
+        document.getElementById('blockedNotice').classList.add('hidden');
+        syncButtonStyles();
+        updateUI('AP cleared — pick 2 actions.');
+        draw(1);
       });
 
       document.getElementById('commitBtn').addEventListener('click', commitTurn);
@@ -1751,6 +1858,7 @@
       document.getElementById('trackSelect').addEventListener('change', resetRace);
       document.getElementById('lapSelect').addEventListener('change', resetRace);
       document.getElementById('aiCountSelect').addEventListener('change', resetRace);
+      document.getElementById('aiDifficultySelect').addEventListener('change', resetRace);
 
       const rulesModal = document.getElementById('rulesModal');
       document.getElementById('rulesBtn').addEventListener('click', () => rulesModal.classList.remove('hidden'));
