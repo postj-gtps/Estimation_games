@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QBasic Gorillas Remake (Classroom Edition)</title>
-    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <style>
         body {
             background-color: #111111;
@@ -346,26 +345,27 @@
         const gravity = 0.025;
         let roundOver = false;
         let victoryText = "";
-        let currentSkylineData = null;
 
         // =====================================================================
-        // MULTIPLAYER (MQTT OVER SECURE WEBSOCKETS - SAME SETUP AS TILE PLACER)
+        // MULTIPLAYER (FIREBASE REALTIME DATABASE - HTTPS PORT 443)
         // =====================================================================
-        const MQTT_BROKERS = [
-            'wss://broker.emqx.io:8084/mqtt',
-            'wss://broker.hivemq.com:8884/mqtt'
-        ];
-        const ROOM_NAMESPACE = 'gorillas-bas/rooms';
+        const FIREBASE_DB_URL = 'https://gorillas-classroom-default-rtdb.firebaseio.com';
 
         let net = {
             mode: 'local', // 'local' | 'online'
-            client: null,
-            brokerIndex: 0,
             roomCode: '',
             role: 0,       // 1 = Host (P1), 2 = Guest (P2)
-            connected: false,
-            peerJoined: false
+            eventSource: null,
+            pollTimer: null,
+            currentRound: 0,
+            lastShotId: '',
+            lastNextReqId: '',
+            startedMatch: false
         };
+
+        function roomUrl(code) {
+            return `${FIREBASE_DB_URL}/rooms/${code}.json`;
+        }
 
         function generateRoomCode() {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -389,126 +389,231 @@
             document.getElementById('section-online').classList.toggle('active', tab === 'online');
         }
 
-        function disconnectMqtt() {
-            if (net.client) {
-                try { net.client.end(true); } catch (e) {}
-                net.client = null;
+        function stopNetListeners() {
+            if (net.eventSource) {
+                try { net.eventSource.close(); } catch (e) {}
+                net.eventSource = null;
             }
-            net.connected = false;
-            net.peerJoined = false;
+            if (net.pollTimer) {
+                clearInterval(net.pollTimer);
+                net.pollTimer = null;
+            }
         }
 
-        function publishNet(payload) {
-            if (!net.client || !net.connected || !net.roomCode) return;
-            const topic = `${ROOM_NAMESPACE}/${net.roomCode}`;
-            net.client.publish(topic, JSON.stringify({ ...payload, sender: net.role }));
+        async function fbPut(code, data) {
+            const res = await fetch(roomUrl(code), {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
         }
 
-        function connectMqtt(roomCode, role, onReady) {
-            disconnectMqtt();
-            net.roomCode = roomCode;
-            net.role = role;
-            net.mode = 'online';
-
-            const brokerUrl = MQTT_BROKERS[net.brokerIndex];
-            const clientId = `gorillas_${role}_${roomCode}_${Math.random().toString(16).slice(2, 8)}`;
-
-            setNetStatus(`Connecting to room ${roomCode}...`);
-
-            const client = mqtt.connect(brokerUrl, {
-                clientId,
-                clean: true,
-                connectTimeout: 6000,
-                reconnectPeriod: 2000
+        async function fbPatch(code, data) {
+            const res = await fetch(roomUrl(code), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
             });
-            net.client = client;
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        }
 
-            const topic = `${ROOM_NAMESPACE}/${roomCode}`;
+        async function fbGet(code) {
+            const res = await fetch(roomUrl(code), { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        }
 
-            client.on('connect', () => {
-                net.connected = true;
-                client.subscribe(topic, (err) => {
-                    if (err) {
-                        setNetStatus('Subscription failed. Try again.', '#ff5555');
-                        return;
-                    }
-                    if (onReady) onReady();
-                });
-            });
+        function startListening(code) {
+            stopNetListeners();
 
-            client.on('message', (_topic, message) => {
-                let data;
-                try { data = JSON.parse(message.toString()); } catch (e) { return; }
-                if (data.sender === net.role) return; // Ignore own echo
-                handleNetMessage(data);
-            });
+            // Fetch current state immediately once
+            syncRoomState();
 
-            client.on('error', () => {
-                if (net.brokerIndex + 1 < MQTT_BROKERS.length) {
-                    net.brokerIndex++;
-                    setNetStatus('Retrying backup server...', '#ffaa55');
-                    connectMqtt(roomCode, role, onReady);
-                } else {
-                    setNetStatus('Connection failed. Check network.', '#ff5555');
+            // Real-time stream via Firebase Server-Sent Events (HTTPS port 443)
+            if (window.EventSource) {
+                try {
+                    const es = new EventSource(roomUrl(code));
+                    net.eventSource = es;
+
+                    es.addEventListener('put', () => syncRoomState());
+                    es.addEventListener('patch', () => syncRoomState());
+                    es.onerror = () => {
+                        // Fall back cleanly to polling if SSE is interrupted
+                        if (!net.pollTimer && net.mode === 'online') {
+                            net.pollTimer = setInterval(syncRoomState, 1200);
+                        }
+                    };
+                } catch (e) {
+                    net.pollTimer = setInterval(syncRoomState, 1200);
                 }
-            });
-        }
-
-        function createRoom() {
-            const code = generateRoomCode();
-            document.getElementById('room-code-display').innerText = code;
-            document.getElementById('host-wait-panel').style.display = 'block';
-            document.getElementById('btn-create-room').disabled = true;
-            document.getElementById('btn-join-room').disabled = true;
-
-            connectMqtt(code, 1, () => {
-                setNetStatus('Waiting for Player 2 to join...', '#55ffff');
-            });
-        }
-
-        function joinRoom() {
-            const raw = document.getElementById('join-code-input').value.trim().toUpperCase();
-            if (raw.length !== 4) {
-                setNetStatus('Enter a 4-character room code.', '#ff5555');
-                return;
+            } else {
+                net.pollTimer = setInterval(syncRoomState, 1200);
             }
-            document.getElementById('btn-create-room').disabled = true;
-            document.getElementById('btn-join-room').disabled = true;
-
-            connectMqtt(raw, 2, () => {
-                setNetStatus(`Joined ${raw}! Waiting for host...`, '#55ffff');
-                publishNet({ type: 'JOIN' });
-            });
         }
 
-        function handleNetMessage(data) {
-            if (data.type === 'JOIN' && net.role === 1) {
-                net.peerJoined = true;
+        let syncing = false;
+        async function syncRoomState() {
+            if (net.mode !== 'online' || !net.roomCode || syncing) return;
+            syncing = true;
+            try {
+                const room = await fbGet(net.roomCode);
+                if (!room) return;
+                handleRoomSnapshot(room);
+            } catch (e) {
+                // Ignore transient network hiccups
+            } finally {
+                syncing = false;
+            }
+        }
+
+        async function handleRoomSnapshot(room) {
+            // 1. Host starts Round 1 when Player 2 joins
+            if (net.role === 1 && !net.startedMatch && room.joined) {
+                net.startedMatch = true;
                 player1.score = 0;
                 player2.score = 0;
                 document.getElementById('p1-score').innerText = '0';
                 document.getElementById('p2-score').innerText = '0';
+
                 const skyline = buildSkylineData();
-                publishNet({ type: 'START_ROUND', skyline, resetScores: true });
+                net.currentRound = 1;
+                await fbPatch(net.roomCode, {
+                    round: 1,
+                    skyline,
+                    resetScores: true,
+                    lastShot: null,
+                    nextRoundReq: null
+                });
                 startRoundWithData(skyline);
                 hideLobby();
-            } else if (data.type === 'START_ROUND') {
-                net.peerJoined = true;
-                if (data.resetScores) {
+                return;
+            }
+
+            // 2. Guest receives a new round (Round 1 or Next Round)
+            if (net.role === 2 && room.round && room.round > net.currentRound && room.skyline) {
+                net.currentRound = room.round;
+                net.startedMatch = true;
+                if (room.resetScores && room.round === 1) {
                     player1.score = 0;
                     player2.score = 0;
                     document.getElementById('p1-score').innerText = '0';
                     document.getElementById('p2-score').innerText = '0';
                 }
-                startRoundWithData(data.skyline);
+                startRoundWithData(room.skyline);
                 hideLobby();
-            } else if (data.type === 'FIRE') {
-                executeShot(data.angle, data.velocity);
-            } else if (data.type === 'REQUEST_NEXT_ROUND' && net.role === 1) {
-                const skyline = buildSkylineData();
-                publishNet({ type: 'START_ROUND', skyline, resetScores: false });
-                startRoundWithData(skyline);
+                return;
             }
+
+            // 3. Opponent fired a shot
+            if (
+                room.lastShot &&
+                room.lastShot.id &&
+                room.lastShot.id !== net.lastShotId &&
+                room.lastShot.round === net.currentRound &&
+                room.lastShot.sender !== net.role
+            ) {
+                net.lastShotId = room.lastShot.id;
+                executeShot(room.lastShot.angle, room.lastShot.velocity);
+            }
+
+            // 4. Host handles Player 2 clicking "Next Round"
+            if (
+                net.role === 1 &&
+                room.nextRoundReq &&
+                room.nextRoundReq.id &&
+                room.nextRoundReq.id !== net.lastNextReqId
+            ) {
+                net.lastNextReqId = room.nextRoundReq.id;
+                await hostStartNextRound();
+            }
+        }
+
+        async function createRoom() {
+            const code = generateRoomCode();
+            net.mode = 'online';
+            net.roomCode = code;
+            net.role = 1;
+            net.currentRound = 0;
+            net.lastShotId = '';
+            net.lastNextReqId = '';
+            net.startedMatch = false;
+
+            document.getElementById('room-code-display').innerText = code;
+            document.getElementById('host-wait-panel').style.display = 'block';
+            document.getElementById('btn-create-room').disabled = true;
+            document.getElementById('btn-join-room').disabled = true;
+            setNetStatus(`Creating room ${code}...`);
+
+            try {
+                await fbPut(code, {
+                    createdAt: Date.now(),
+                    joined: false,
+                    round: 0
+                });
+                setNetStatus('Waiting for Player 2 to join...', '#55ffff');
+                startListening(code);
+            } catch (e) {
+                setNetStatus('Connection failed. Check Firebase rules.', '#ff5555');
+                document.getElementById('btn-create-room').disabled = false;
+                document.getElementById('btn-join-room').disabled = false;
+            }
+        }
+
+        async function joinRoom() {
+            const raw = document.getElementById('join-code-input').value.trim().toUpperCase();
+            if (raw.length !== 4) {
+                setNetStatus('Enter a 4-character room code.', '#ff5555');
+                return;
+            }
+
+            document.getElementById('btn-create-room').disabled = true;
+            document.getElementById('btn-join-room').disabled = true;
+            setNetStatus(`Looking up room ${raw}...`);
+
+            try {
+                const existing = await fbGet(raw);
+                if (!existing) {
+                    setNetStatus('Room not found. Check the code.', '#ff5555');
+                    document.getElementById('btn-create-room').disabled = false;
+                    document.getElementById('btn-join-room').disabled = false;
+                    return;
+                }
+
+                net.mode = 'online';
+                net.roomCode = raw;
+                net.role = 2;
+                net.currentRound = 0;
+                net.lastShotId = '';
+                net.startedMatch = false;
+
+                await fbPatch(raw, { joined: true });
+                setNetStatus(`Joined ${raw}! Waiting for host...`, '#55ffff');
+                startListening(raw);
+            } catch (e) {
+                setNetStatus('Connection failed. Check network.', '#ff5555');
+                document.getElementById('btn-create-room').disabled = false;
+                document.getElementById('btn-join-room').disabled = false;
+            }
+        }
+
+        async function hostStartNextRound() {
+            const nextNum = net.currentRound + 1;
+            const skyline = buildSkylineData();
+            net.currentRound = nextNum;
+            net.lastShotId = '';
+            startRoundWithData(skyline);
+            try {
+                await fbPatch(net.roomCode, {
+                    round: nextNum,
+                    skyline,
+                    resetScores: false,
+                    lastShot: null,
+                    nextRoundReq: null
+                });
+            } catch (e) {}
         }
 
         function hideLobby() {
@@ -523,10 +628,15 @@
         }
 
         function returnToLobby() {
-            disconnectMqtt();
+            stopNetListeners();
             net.mode = 'local';
             net.role = 0;
             net.roomCode = '';
+            net.currentRound = 0;
+            net.lastShotId = '';
+            net.lastNextReqId = '';
+            net.startedMatch = false;
+
             document.getElementById('host-wait-panel').style.display = 'none';
             document.getElementById('btn-create-room').disabled = false;
             document.getElementById('btn-join-room').disabled = false;
@@ -536,7 +646,7 @@
         }
 
         function startLocalGame() {
-            disconnectMqtt();
+            stopNetListeners();
             net.mode = 'local';
             net.role = 0;
             player1.score = 0;
@@ -556,7 +666,6 @@
         }
 
         function startRoundWithData(skylineData) {
-            currentSkylineData = skylineData;
             drawSkylineFromData(skylineData);
             activePlayer = 1;
             roundOver = false;
@@ -665,7 +774,17 @@
             let velocity = parseFloat(document.getElementById('velocity-input').value) || 0;
 
             if (net.mode === 'online') {
-                publishNet({ type: 'FIRE', angle, velocity });
+                const shotId = `${net.role}_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`;
+                net.lastShotId = shotId;
+                fbPatch(net.roomCode, {
+                    lastShot: {
+                        id: shotId,
+                        sender: net.role,
+                        round: net.currentRound,
+                        angle,
+                        velocity
+                    }
+                }).catch(() => {});
             }
 
             executeShot(angle, velocity);
@@ -743,11 +862,13 @@
         function nextRound() {
             if (net.mode === 'online') {
                 if (net.role === 1) {
-                    const skyline = buildSkylineData();
-                    publishNet({ type: 'START_ROUND', skyline, resetScores: false });
-                    startRoundWithData(skyline);
+                    hostStartNextRound();
                 } else {
-                    publishNet({ type: 'REQUEST_NEXT_ROUND' });
+                    const reqId = `req_${Date.now()}`;
+                    net.lastNextReqId = reqId;
+                    fbPatch(net.roomCode, {
+                        nextRoundReq: { id: reqId, sender: 2 }
+                    }).catch(() => {});
                 }
             } else {
                 initRound();
