@@ -251,7 +251,7 @@
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
         <div id="skipNotice" class="hidden mb-2.5 bg-amber-500/20 border border-amber-400/70 text-amber-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
           ⚠️ OFF TRACK — SKIP TURN<br>
-          <span class="font-normal opacity-90">Your next turn is skipped while you recover.</span>
+          <span id="skipNoticeSub" class="font-normal opacity-90">You lose 2 turns, then return to the track at Speed 0.</span>
         </div>
 
         <div id="blockedNotice" class="hidden mb-2.5 bg-red-500/20 border border-red-400/80 text-red-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
@@ -402,7 +402,7 @@
         <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road—just like changing lanes!</li>
         <li><strong>Sequential Turns:</strong> Cars move one at a time in F1 grid order, starting with <em>You (Blue)</em> on Pole Position (P1).</li>
         <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. If your chosen move lands on another car, it is disallowed so you can adjust Throttle/Steering and redo your move.</li>
-        <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass skips your next turn.</li>
+        <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass costs <strong>2 turns</strong>. After the second skipped turn, your car is moved to the nearest open road square at <strong>velocity (0, 0)</strong>.</li>
         <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over).</li>
       </ul>
       <button id="gotItRulesBtn" type="button" class="commit-btn w-full mt-5 py-2.5 rounded-xl font-bold text-white text-sm">
@@ -667,9 +667,111 @@
             nextWaypoint: 1,
             totalProgress: 0,
             skipNextTurn: false,
+            skipTurnsRemaining: 0,
             status: 'OK', // OK | SKIP | CRASHED | FINISHED
             finishedTurn: null
           }
+        ];
+
+        for (let i = 0; i < aiCount; i++) {
+          const ai = AI_ROSTER[i];
+          const slot = gridSlots[i + 1];
+          list.push({
+            id: ai.id,
+            name: ai.name,
+            short: ai.short,
+            color: ai.color,
+            stroke: ai.stroke,
+            isPlayer: false,
+            skill: ai.skill,
+            x: slot.x,
+            y: slot.y,
+            vx: 0,
+            vy: 0,
+            fx: 1,
+            fy: 0,
+            speed: 0,
+            trail: [{ x: slot.x, y: slot.y }],
+            lap: 1,
+            nextWaypoint: 1,
+            totalProgress: 0,
+            skipNextTurn: false,
+            skipTurnsRemaining: 0,
+            status: 'OK',
+            finishedTurn: null
+          });
+        }
+
+        return list;
+      }
+
+      function isInBounds(x, y) {
+        return x >= 0 && x < COLS && y >= 0 && y < ROWS;
+      }
+
+      function isOnRoad(x, y) {
+        return isInBounds(x, y) && track.road[y][x];
+      }
+
+      function getOccupyingCar(x, y, excludeId) {
+        return cars.find(c =>
+          c.id !== excludeId &&
+          c.status !== 'CRASHED' &&
+          c.x === x &&
+          c.y === y
+        ) || null;
+      }
+
+      function findNearestRoadCell(x, y, excludeId) {
+        let bestUnoccupied = null;
+        let bestUnoccupiedDist = Infinity;
+        let bestAny = null;
+        let bestAnyDist = Infinity;
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (!isOnRoad(c, r)) continue;
+            const d = Math.hypot(c - x, r - y);
+            if (d < bestAnyDist) {
+              bestAnyDist = d;
+              bestAny = { x: c, y: r };
+            }
+            if (!getOccupyingCar(c, r, excludeId) && d < bestUnoccupiedDist) {
+              bestUnoccupiedDist = d;
+              bestUnoccupied = { x: c, y: r };
+            }
+          }
+        }
+        return bestUnoccupied || bestAny || { x: track.startX, y: track.startY };
+      }
+
+      function processOffTrackSkip(car) {
+        if (car.skipTurnsRemaining <= 0) {
+          car.skipTurnsRemaining = 2;
+        }
+        car.skipTurnsRemaining -= 1;
+
+        if (car.skipTurnsRemaining > 0) {
+          car.skipNextTurn = true;
+          car.status = 'SKIP';
+          return `${car.name} skipped turn — off track (${car.skipTurnsRemaining} recovery turn left).`;
+        }
+
+        const spot = findNearestRoadCell(car.x, car.y, car.id);
+        car.x = spot.x;
+        car.y = spot.y;
+        car.vx = 0;
+        car.vy = 0;
+        car.speed = 0;
+        const h = trackHeadingAt(car.x, car.y, car.fx, car.fy);
+        car.fx = h.fx;
+        car.fy = h.fy;
+        car.trail = [{ x: car.x, y: car.y }];
+        car.skipNextTurn = false;
+        car.skipTurnsRemaining = 0;
+        car.status = 'OK';
+        return `${car.name} recovered to (${car.x}, ${car.y}) • Velocity reset to (0, 0).`;
+      }
         ];
 
         for (let i = 0; i < aiCount; i++) {
@@ -1009,13 +1111,12 @@
           aiTurnTimeout = null;
           if (inMainMenu || gameOver || isAnimating) return;
 
-          if (aiCar.skipNextTurn || aiCar.status === 'SKIP') {
-            aiCar.skipNextTurn = false;
-            aiCar.status = 'OK';
+          if (aiCar.skipNextTurn || aiCar.skipTurnsRemaining > 0 || aiCar.status === 'SKIP') {
+            const msg = processOffTrackSkip(aiCar);
             isAnimating = false;
             animState = null;
             draw(1);
-            updateUI(`${aiCar.name} skipped turn — off track.`);
+            updateUI(msg);
             advanceToNextCar();
             return;
           }
@@ -1073,6 +1174,7 @@
 
               if (!isOnRoad(endX, endY)) {
                 car.skipNextTurn = true;
+                car.skipTurnsRemaining = 2;
                 car.status = 'SKIP';
                 if (car.isPlayer) triggerOffTrackFX();
               } else {
@@ -1094,7 +1196,7 @@
           if (car.status === 'CRASHED') {
             logMsg = `${car.name} crashed off the grid!`;
           } else if (car.status === 'SKIP') {
-            logMsg = `${car.name} went off track at (${car.x}, ${car.y}) — loses next turn!`;
+            logMsg = `${car.name} went off track at (${car.x}, ${car.y}) — loses 2 turns!`;
           } else if (stayedParked) {
             logMsg = `${car.name} stayed parked at (${car.x}, ${car.y}) • Speed 0.`;
           } else {
@@ -1120,11 +1222,11 @@
 
         document.getElementById('blockedNotice').classList.add('hidden');
 
-        // Off-track skip turn
-        if (activeCar.skipNextTurn || activeCar.status === 'SKIP') {
-          activeCar.skipNextTurn = false;
-          activeCar.status = 'OK';
-          updateUI('You skipped your turn to recover from the grass.');
+        // Off-track skip turn (2-turn recovery penalty)
+        if (activeCar.skipNextTurn || activeCar.skipTurnsRemaining > 0 || activeCar.status === 'SKIP') {
+          const msg = processOffTrackSkip(activeCar);
+          draw(1);
+          updateUI(msg);
           advanceToNextCar();
           return;
         }
@@ -1235,9 +1337,15 @@
 
         // Skip notice & Commit Button
         const isPlayerTurn = activeCar && activeCar.isPlayer && !gameOver && !isAnimating;
-        const playerSkipping = isPlayerTurn && (player.skipNextTurn || player.status === 'SKIP');
+        const playerSkipping = isPlayerTurn && (player.skipNextTurn || player.skipTurnsRemaining > 0 || player.status === 'SKIP');
 
         document.getElementById('skipNotice').classList.toggle('hidden', !playerSkipping);
+        if (playerSkipping) {
+          const left = player.skipTurnsRemaining > 0 ? player.skipTurnsRemaining : 2;
+          document.getElementById('skipNoticeSub').textContent = left > 1
+            ? `${left} turns left before returning to the track at Speed 0.`
+            : `Final recovery turn — you'll return to the track at Speed 0!`;
+        }
 
         const commitBtn = document.getElementById('commitBtn');
         commitBtn.disabled = !isPlayerTurn;
@@ -1246,7 +1354,8 @@
         } else if (!isPlayerTurn && activeCar) {
           commitBtn.textContent = `${activeCar.name}'s Turn...`;
         } else if (playerSkipping) {
-          commitBtn.textContent = 'Skip Turn (Off Track)';
+          const left = player.skipTurnsRemaining > 0 ? player.skipTurnsRemaining : 2;
+          commitBtn.textContent = `Skip Turn (${left} left)`;
         } else {
           commitBtn.textContent = 'Commit Move';
         }
@@ -1338,10 +1447,10 @@
         ctx.closePath();
         ctx.stroke();
         ctx.restore();
-
-        // 5. Checkered Start / Finish Line at 12 o'clock
+        // 5. Checkered Start / Finish Line at 12 o'clock ONLY
         const sfX = track.startX * cw;
         for (let r = 0; r < ROWS; r++) {
+          if (Math.abs(r - track.startY) > track.halfWidth + 1.5) continue;
           if (!track.road[r][track.startX]) continue;
           const y = r * ch;
           const half = ch / 2;
