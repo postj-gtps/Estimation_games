@@ -122,34 +122,10 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <!-- Track Selector (5 circuits) -->
-      <select id="trackSelect" aria-label="Select Circuit"
-        class="bg-slate-800 border border-slate-600 text-slate-100 text-xs sm:text-sm font-semibold rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
-        <option value="oval">1. Beginner Oval (Warm-Up)</option>
-        <option value="gp">2. Grand Prix Loop (L &amp; R Turns)</option>
-        <option value="hairpins">3. Twin Hairpins</option>
-        <option value="esses">4. Technical Esses</option>
-        <option value="canyon">5. Switchback Canyon</option>
-      </select>
-
-      <!-- Lap Selector -->
-      <select id="lapSelect" aria-label="Select Laps"
-        class="bg-slate-800 border border-slate-600 text-slate-100 text-xs sm:text-sm font-semibold rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
-        <option value="1" selected>1 Lap</option>
-        <option value="2">2 Laps</option>
-        <option value="3">3 Laps</option>
-      </select>
-
-      <!-- AI Opponents Selector (0 = Solo, up to 5 AI) -->
-      <select id="aiCountSelect" aria-label="Select AI Opponents"
-        class="bg-slate-800 border border-slate-600 text-slate-100 text-xs sm:text-sm font-semibold rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
-        <option value="0">0 AI (Solo)</option>
-        <option value="1">1 AI</option>
-        <option value="2" selected>2 AI</option>
-        <option value="3">3 AI</option>
-        <option value="4">4 AI</option>
-        <option value="5">5 AI</option>
-      </select>
+      <button id="menuBtn" type="button"
+        class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 transition">
+        Menu
+      </button>
 
       <button id="rulesBtn" type="button"
         class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 transition">
@@ -190,10 +166,16 @@
             <h2 id="overlayTitle" class="text-2xl font-extrabold text-white mb-2">Race Finished!</h2>
             <p id="overlayMessage" class="text-slate-300 text-sm mb-4 leading-relaxed"></p>
             <div id="overlayStandings" class="text-left bg-slate-950/70 border border-slate-700 rounded-xl p-3 mb-4 text-xs space-y-1.5"></div>
-            <button id="playAgainBtn" type="button"
-              class="commit-btn w-full py-3 rounded-xl font-bold text-white text-base">
-              Restart Race
-            </button>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <button id="playAgainBtn" type="button"
+                class="commit-btn flex-1 py-3 rounded-xl font-bold text-white text-base">
+                Restart Race
+              </button>
+              <button id="endMenuBtn" type="button"
+                class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 py-3 px-4 rounded-xl font-bold text-base transition">
+                Main Menu
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -317,6 +299,81 @@
 
     </aside>
   </main>
+
+  <!-- Main Menu Modal -->
+  <div id="mainMenuModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-40">
+    <div class="bg-slate-900 border border-slate-600 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold tracking-tight text-white leading-tight">Vector Grid Racing</h2>
+          <p class="text-xs text-slate-400">40&times;24 Road Courses &bull; Setup Your Race</p>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <!-- Track Choice -->
+        <div>
+          <label for="trackSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            Track Choice
+          </label>
+          <select id="trackSelect" aria-label="Select Circuit"
+            class="w-full bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
+            <option value="oval">1. Beginner Oval (Warm-Up)</option>
+            <option value="gp" selected>2. Grand Prix Loop (L &amp; R Turns)</option>
+            <option value="hairpins">3. Twin Hairpins</option>
+            <option value="esses">4. Technical Esses</option>
+            <option value="canyon">5. Switchback Canyon</option>
+          </select>
+        </div>
+
+        <!-- Race Length & AI Opponents -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="lapSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              Race Length
+            </label>
+            <select id="lapSelect" aria-label="Select Laps"
+              class="w-full bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
+              <option value="1" selected>1 Lap</option>
+              <option value="2">2 Laps</option>
+              <option value="3">3 Laps</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="aiCountSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              AI Opponents
+            </label>
+            <select id="aiCountSelect" aria-label="Select AI Opponents"
+              class="w-full bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
+              <option value="0">0 AI (Solo)</option>
+              <option value="1">1 AI</option>
+              <option value="2" selected>2 AI</option>
+              <option value="3">3 AI</option>
+              <option value="4">4 AI</option>
+              <option value="5">5 AI</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 flex flex-col gap-2">
+        <button id="startRaceBtn" type="button"
+          class="commit-btn w-full py-3 rounded-xl font-extrabold text-white text-sm tracking-wide uppercase">
+          Start Race
+        </button>
+        <button id="menuRulesBtn" type="button"
+          class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold rounded-xl py-2.5 transition">
+          How to Play / Rules
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Rules Modal -->
   <div id="rulesModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
@@ -545,909 +602,56 @@
       let turnNumber = 1;
       let activeCarIdx = 0; // Sequential turn index: 0 = Player (Pole), 1..N = AI
       let aiTurnTimeout = null;
+      let inMainMenu = true;
       let gameOver = false;
       let isAnimating = false;
-      let selectedThrottle = 1; // Accelerate
-      let selectedSteer = 0;    // Straight
-
-      let cars = [];
-      let animState = null;
-      let confetti = [];
-      let confettiActive = false;
-
-      const AI_ROSTER = [
-        { id: 'ai_red',     name: 'AI Red',     color: '#ef4444', accent: '#fca5a5', glow: 'rgba(239, 68, 68, 0.6)' },
-        { id: 'ai_amber',   name: 'AI Amber',   color: '#f59e0b', accent: '#fcd34d', glow: 'rgba(245, 158, 11, 0.6)' },
-        { id: 'ai_emerald', name: 'AI Emerald', color: '#10b981', accent: '#6ee7b7', glow: 'rgba(16, 185, 129, 0.6)' },
-        { id: 'ai_purple',  name: 'AI Purple',  color: '#a855f7', accent: '#d8b4fe', glow: 'rgba(168, 85, 247, 0.6)' },
-        { id: 'ai_cyan',    name: 'AI Cyan',    color: '#06b6d4', accent: '#67e8f9', glow: 'rgba(6, 182, 212, 0.6)' }
-      ];
-
-      function createCars() {
-        const sx = track.startX;
-        const sy = track.startY;
-        const topRow = Math.max(1, sy - 1);
-        const botRow = Math.min(ROWS - 2, sy + 1);
-
-        // F1-style staggered 2-row grid behind the start line (Player always on Pole / P1)
-        const gridSlots = [
-          { x: sx,     y: topRow }, // P1 - Pole (Player)
-          { x: sx - 1, y: botRow }, // P2
-          { x: sx - 2, y: topRow }, // P3
-          { x: sx - 3, y: botRow }, // P4
-          { x: sx - 4, y: topRow }, // P5
-          { x: sx - 5, y: botRow }  // P6
-        ];
-
-        const list = [
-          {
-            id: 'player',
-            name: 'You (Blue)',
-            isPlayer: true,
-            color: '#3b82f6',
-            accent: '#93c5fd',
-            glow: 'rgba(59, 130, 246, 0.7)',
-            x: gridSlots[0].x,
-            y: gridSlots[0].y,
-            vx: 0,
-            vy: 0,
-            speed: 0,
-            fx: 1,
-            fy: 0,
-            status: 'OK', // 'OK' | 'SKIP' | 'CRASHED' | 'FINISHED'
-            skipNextTurn: false,
-            lap: 1,
-            nextWpIdx: 1,
-            progressScore: 0,
-            trail: [{ x: gridSlots[0].x, y: gridSlots[0].y }]
-          }
-        ];
-
-        const count = clamp(aiCount, 0, AI_ROSTER.length);
-        for (let i = 0; i < count; i++) {
-          const def = AI_ROSTER[i];
-          const slot = gridSlots[i + 1];
-          list.push({
-            id: def.id,
-            name: def.name,
-            isPlayer: false,
-            color: def.color,
-            accent: def.accent,
-            glow: def.glow,
-            x: slot.x,
-            y: slot.y,
-            vx: 0,
-            vy: 0,
-            speed: 0,
-            fx: 1,
-            fy: 0,
-            status: 'OK',
-            skipNextTurn: false,
-            lap: 1,
-            nextWpIdx: 1,
-            progressScore: 0,
-            trail: [{ x: slot.x, y: slot.y }]
-          });
-        }
-
-        return list;
-      }
-
-      // ============================================================
-      // CAR-RELATIVE VECTOR PHYSICS (Additive Speed + Self-Centering Steering)
-      // - Throttle (+1/0/-1) is additive to persistent forward speed (>= 0).
-      // - Steering (-1/0/+1) applies for THIS turn only and resets to 0 each turn.
-      // ============================================================
-      function clamp(val, min, max) {
-        return Math.max(min, Math.min(max, val));
-      }
-
-      function computeNewVelocity(car, throttle, steer) {
-        const fx = car.fx;
-        const fy = car.fy;
-        // Screen coordinates (+x right, +y down): right perpendicular to (fx, fy) is (-fy, fx)
-        const rightX = -fy;
-        const rightY = fx;
-
-        // 1. Additive forward speed (clamped at 0 — no reversing)
-        const currentSpeed = Math.max(0, car.speed || 0);
-        const newSpeed = Math.max(0, currentSpeed + throttle);
-
-        // 2. Build this turn's displacement vector from forward speed + lateral steering (resets to 0 next turn)
-        const nvx = newSpeed * fx + steer * rightX;
-        const nvy = newSpeed * fy + steer * rightY;
-
-        return { vx: nvx, vy: nvy, speed: newSpeed };
-      }
-
-      function headingFromVelocity(vx, vy, fallbackFx, fallbackFy) {
-        if (vx === 0 && vy === 0) return { fx: fallbackFx, fy: fallbackFy };
-        const mag = Math.hypot(vx, vy);
-        const fx = Math.round(vx / mag);
-        const fy = Math.round(vy / mag);
-        if (fx === 0 && fy === 0) return { fx: fallbackFx, fy: fallbackFy };
-        return { fx, fy };
-      }
-
-      // Compute the nearest 8-way compass heading along the track centerline at (x, y)
-      function trackHeadingAt(x, y, fallbackFx, fallbackFy) {
-        const cl = track.centerline;
-        const n = cl.length;
-        if (!n) return { fx: fallbackFx, fy: fallbackFy };
-
-        let bestIdx = 0;
-        let bestDist = Infinity;
-        for (let i = 0; i < n; i++) {
-          const d = Math.hypot(cl[i].x - x, cl[i].y - y);
-          if (d < bestDist) {
-            bestDist = d;
-            bestIdx = i;
-          }
-        }
-        const ahead = cl[(bestIdx + 4) % n];
-        const dx = ahead.x - cl[bestIdx].x;
-        const dy = ahead.y - cl[bestIdx].y;
-        return headingFromVelocity(dx, dy, fallbackFx, fallbackFy);
-      }
-
-      function isInsideGrid(x, y) {
-        return x >= 0 && x < COLS && y >= 0 && y < ROWS;
-      }
-
-      function isOnRoad(x, y) {
-        if (!isInsideGrid(x, y)) return false;
-        return track.road[y][x];
-      }
-
-      // Check if another active (non-crashed, non-finished) car occupies (x, y)
-      function getOccupyingCar(x, y, movingCar) {
-        for (const other of cars) {
-          if (other === movingCar) continue;
-          if (other.status === 'CRASHED' || other.status === 'FINISHED') continue;
-          if (other.x === x && other.y === y) return other;
-        }
-        return null;
-      }
-
-      // Advance ordered waypoints & detect lap completion
-      function updateWaypoints(car, prevX = car.x) {
-        const wps = track.waypoints;
-        const n = wps.length;
-        // Allow advancing up to 3 waypoints per fast turn
-        for (let step = 0; step < 3; step++) {
-          const wp = wps[car.nextWpIdx];
-          if (car.nextWpIdx === 0) {
-            // Require actually crossing the start/finish line (x >= startX) clockwise
-            const crossedLine = prevX < track.startX && car.x >= track.startX &&
-              Math.abs(car.y - track.startY) <= track.halfWidth + 2.5;
-            if (crossedLine) {
-              if (car.lap >= totalLaps) {
-                car.status = 'FINISHED';
-              } else {
-                car.lap++;
-              }
-              car.nextWpIdx = 1;
-            } else {
-              break;
-            }
-          } else {
-            const dist = Math.hypot(car.x - wp.x, car.y - wp.y);
-            if (dist <= track.halfWidth + 2.8) {
-              car.nextWpIdx = (car.nextWpIdx + 1) % n;
-            } else {
-              break;
-            }
-          }
-        }
-        // Compute continuous progress score for standings
-        const completedWps = (car.lap - 1) * n + (car.nextWpIdx === 0 ? n : car.nextWpIdx);
-        const target = wps[car.nextWpIdx];
-        const distToTarget = Math.hypot(car.x - target.x, car.y - target.y);
-        car.progressScore = car.status === 'FINISHED'
-          ? 100000 - turnNumber
-          : completedWps * 100 - distToTarget;
-      }
-
-      // ============================================================
-      // AI MOVE PLANNER (Uses exact same discrete vector physics)
-      // ============================================================
-      function chooseAIMove(car) {
-        const wps = track.waypoints;
-        const lookAheadIdx = (car.nextWpIdx + 1) % wps.length;
-        const target = wps[car.nextWpIdx];
-        const nextTarget = wps[lookAheadIdx];
-
-        let bestScore = -Infinity;
-        let bestMove = null;
-
-        for (const throttle of [-1, 0, 1]) {
-          for (const steer of [-1, 0, 1]) {
-            const { vx, vy, speed } = computeNewVelocity(car, throttle, steer);
-            const nx = car.x + vx;
-            const ny = car.y + vy;
-
-            // Strict no-overlap rule: AI cannot move into a cell occupied by another active car
-            if (getOccupyingCar(nx, ny, car)) {
-              continue;
-            }
-
-            let score = 0;
-            if (!isInsideGrid(nx, ny)) {
-              score -= 10000;
-            } else if (!isOnRoad(nx, ny)) {
-              score -= 900;
-            } else {
-              // Favor staying near center of road
-              const roadDist = track.distField[ny][nx];
-              score += 220 - roadDist * 25;
-            }
-
-            // Progress toward current & next waypoint
-            const oldDist = Math.hypot(target.x - car.x, target.y - car.y);
-            const newDist = Math.hypot(target.x - nx, target.y - ny);
-            score += (oldDist - newDist) * 26;
-
-            // Bonus for pointing toward upcoming bend
-            const nh = trackHeadingAt(nx, ny, car.fx, car.fy);
-            const dirX = nextTarget.x - nx;
-            const dirY = nextTarget.y - ny;
-            const dirMag = Math.hypot(dirX, dirY) || 1;
-            const align = (nh.fx * dirX + nh.fy * dirY) / dirMag;
-            score += align * 24;
-
-            // Gentle speed control for tight hairpins
-            if (speed > 3.6) score -= (speed - 3.6) * 55;
-            if (speed === 0) score -= 45;
-
-            // Small randomness so AI cars race naturally & stay beatable
-            score += (Math.random() - 0.5) * 18;
-
-            if (score > bestScore) {
-              bestScore = score;
-              bestMove = { throttle, steer };
-            }
-          }
-        }
-        // Fallback if completely boxed in: hold position
-        return bestMove || { throttle: -Math.max(0, car.speed), steer: 0, blockedFallback: true };
-      }
-
-      // ============================================================
-      // EFFECTS (Off-Track / Blocked Shake/Flash & Win Confetti)
-      // ============================================================
-      function triggerOffTrackFX() {
-        canvasSection.classList.remove('shake-hit');
-        void canvasSection.offsetWidth; // restart CSS animation
-        canvasSection.classList.add('shake-hit');
-        flashOverlay.style.opacity = '1';
-        setTimeout(() => { flashOverlay.style.opacity = '0'; }, 220);
-      }
-
-      function spawnConfetti() {
-        confetti = [];
-        confettiActive = true;
-        const colors = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#f8fafc'];
-        const w = wrapper.clientWidth || 800;
-        const h = wrapper.clientHeight || 480;
-        for (let i = 0; i < 120; i++) {
-          confetti.push({
-            x: Math.random() * w,
-            y: -10 - Math.random() * h * 0.4,
-            vx: (Math.random() - 0.5) * 3.2,
-            vy: 2 + Math.random() * 3.5,
-            size: 4 + Math.random() * 5,
-            color: colors[i % colors.length],
-            rot: Math.random() * Math.PI * 2,
-            vrot: (Math.random() - 0.5) * 0.22
-          });
-        }
-        const loop = () => {
-          if (!confettiActive) return;
-          draw(1);
-          confetti.forEach(p => {
-            p.x += p.vx;
-            p.y += p.vy;
-            p.rot += p.vrot;
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(p.rot);
-            ctx.fillStyle = p.color;
-            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-            ctx.restore();
-          });
-          confetti = confetti.filter(p => p.y < h + 20);
-          if (confetti.length > 0) requestAnimationFrame(loop);
-          else confettiActive = false;
-        };
-        requestAnimationFrame(loop);
-      }
-
-      // ============================================================
-      // SEQUENTIAL TURN EXECUTION (One Car at a Time)
-      // ============================================================
-      function clearAiTimer() {
-        if (aiTurnTimeout) {
-          clearTimeout(aiTurnTimeout);
-          aiTurnTimeout = null;
-        }
-      }
-
-      function hideBlockedNotice() {
-        document.getElementById('blockedNotice').classList.add('hidden');
-      }
-
-      function showBlockedNotice(occupantName) {
-        const notice = document.getElementById('blockedNotice');
-        document.getElementById('blockedMsg').textContent =
-          `That space is occupied by ${occupantName}. Redo your move!`;
-        notice.classList.remove('hidden');
-      }
-
-      function executeSingleCarMove(car, move) {
-        const { vx, vy, speed } = computeNewVelocity(car, move.throttle, move.steer);
-        let newX = car.x + vx;
-        let newY = car.y + vy;
-        let newHeading = isInsideGrid(newX, newY)
-          ? trackHeadingAt(newX, newY, car.fx, car.fy)
-          : headingFromVelocity(vx, vy, car.fx, car.fy);
-
-        // Player collision check: disallow move and let player redo
-        if (car.isPlayer) {
-          const occupant = getOccupyingCar(newX, newY, car);
-          if (occupant) {
-            triggerOffTrackFX();
-            showBlockedNotice(occupant.name);
-            document.getElementById('turnLog').textContent =
-              `Blocked! (${newX}, ${newY}) is occupied by ${occupant.name}. Adjust & retry.`;
-            return;
-          }
-          hideBlockedNotice();
-        } else if (move.blockedFallback) {
-          // AI boxed in completely: stay put safely
-          newX = car.x;
-          newY = car.y;
-          newHeading = { fx: car.fx, fy: car.fy };
-        }
-
-        const transition = {
-          car,
-          fromX: car.x,
-          fromY: car.y,
-          toX: newX,
-          toY: newY,
-          newVx: move.blockedFallback ? 0 : vx,
-          newVy: move.blockedFallback ? 0 : vy,
-          newSpeed: move.blockedFallback ? 0 : speed,
-          newFx: newHeading.fx,
-          newFy: newHeading.fy
-        };
-
-        isAnimating = true;
-        document.getElementById('commitBtn').disabled = true;
-
-        animState = {
-          transitions: [transition],
-          startTime: performance.now(),
-          duration: 360
-        };
-
-        const step = (now) => {
-          const t = Math.min(1, (now - animState.startTime) / animState.duration);
-          const ease = 1 - Math.pow(1 - t, 3);
-          draw(ease);
-
-          if (t < 1) {
-            requestAnimationFrame(step);
-          } else {
-            let logMsg = '';
-            let wentOff = false;
-            const c = transition.car;
-
-            c.vx = transition.newVx;
-            c.vy = transition.newVy;
-            c.speed = transition.newSpeed;
-            c.fx = transition.newFx;
-            c.fy = transition.newFy;
-            c.x = transition.toX;
-            c.y = transition.toY;
-            c.trail.push({ x: c.x, y: c.y });
-
-            if (!isInsideGrid(c.x, c.y)) {
-              c.status = 'CRASHED';
-              logMsg = `${c.name} CRASHED off grid!`;
-            } else {
-              updateWaypoints(c, transition.fromX);
-              if (c.status !== 'FINISHED' && !isOnRoad(c.x, c.y)) {
-                c.skipNextTurn = true;
-                c.status = 'SKIP';
-                logMsg = `${c.name} OFF TRACK — next turn skipped!`;
-                wentOff = true;
-              } else if (c.status === 'FINISHED') {
-                logMsg = `${c.name} crossed the finish line!`;
-              } else if (transition.newVx === 0 && transition.newVy === 0) {
-                logMsg = c.isPlayer
-                  ? `${c.name} stayed at (${c.x}, ${c.y}) • Speed 0. Pick Accel (+1) to move!`
-                  : `${c.name} held position at (${c.x}, ${c.y}) • Speed 0.`;
-              } else {
-                logMsg = `${c.name} moved to (${c.x}, ${c.y}) • Speed ${c.speed}.`;
-              }
-            }
-
-            animState = null;
-            isAnimating = false;
-
-            // Reset steering back to 0 (Straight) after the player's turn (self-centering wheels)
-            if (c.isPlayer) {
-              selectedSteer = 0;
-              document.querySelectorAll('.steer-btn').forEach(b => {
-                b.classList.toggle('btn-steer-active', parseInt(b.dataset.val, 10) === 0);
-              });
-            }
-
-            if (wentOff) triggerOffTrackFX();
-
-            try {
-              checkEndState();
-              if (!gameOver) {
-                advanceToNextCar(logMsg);
-              } else {
-                updateUI(logMsg);
-              }
-            } catch (err) {
-              console.error('Turn transition error:', err);
-              advanceToNextCar(logMsg || `${c.name} finished turn.`);
-            }
-            draw(1);
-          }
-        };
-
-        requestAnimationFrame(step);
-      }
-
-      function advanceToNextCar(lastLog = '') {
-        if (gameOver) return;
-
-        let attempts = 0;
-        do {
-          activeCarIdx = (activeCarIdx + 1) % cars.length;
-          if (activeCarIdx === 0) turnNumber++;
-          attempts++;
-        } while (
-          (cars[activeCarIdx].status === 'CRASHED' || cars[activeCarIdx].status === 'FINISHED') &&
-          attempts <= cars.length
-        );
-
-        const activeCar = cars[activeCarIdx];
-        isAnimating = false;
-        animState = null;
-        updateUI(lastLog);
-
-        if (!activeCar.isPlayer) {
-          scheduleAiTurn(activeCar);
-        }
-      }
-
+// ... existing code ... -->
       function scheduleAiTurn(aiCar) {
         clearAiTimer();
         aiTurnTimeout = setTimeout(() => {
           aiTurnTimeout = null;
-          if (gameOver || isAnimating) return;
+          if (inMainMenu || gameOver || isAnimating) return;
 
           if (aiCar.skipNextTurn || aiCar.status === 'SKIP') {
-            aiCar.skipNextTurn = false;
-            aiCar.status = 'OK';
-            isAnimating = false;
-            animState = null;
-            draw(1);
-            advanceToNextCar(`${aiCar.name}: Skipped turn — off track.`);
-            return;
-          }
-
-          const move = chooseAIMove(aiCar);
-          executeSingleCarMove(aiCar, move);
-        }, 460);
-      }
-
+// ... existing code ... -->
       function commitTurn() {
-        if (gameOver || isAnimating) return;
+        if (inMainMenu || gameOver || isAnimating) return;
         const activeCar = cars[activeCarIdx];
         if (!activeCar || !activeCar.isPlayer) return;
-
-        hideBlockedNotice();
-
-        if (activeCar.skipNextTurn) {
-          activeCar.skipNextTurn = false;
-          activeCar.status = 'OK';
-          advanceToNextCar('You (Blue): Skipped turn — off track.');
-          return;
-        }
-
-        executeSingleCarMove(activeCar, {
-          throttle: selectedThrottle,
-          steer: selectedSteer
-        });
-      }
-
-      function checkEndState() {
-        const player = cars.find(c => c.isPlayer);
-        if (player.status === 'CRASHED') {
-          gameOver = true;
-          triggerOffTrackFX();
-          showEndModal('💥', 'CRASHED — Game Over!', 'Your momentum carried you off the 40×24 grid. Try braking earlier into tight corners!', true);
-          return;
-        }
-        const winner = cars.find(c => c.status === 'FINISHED');
-        if (winner) {
-          gameOver = true;
-          if (winner.isPlayer) {
-            if (cars.length === 1) {
-              showEndModal('🏆', 'Course Complete!', `You completed ${totalLaps} lap${totalLaps > 1 ? 's' : ''} on ${track.name} in ${turnNumber} turns!`, false);
-            } else {
-              showEndModal('🏆', 'Victory!', `You conquered ${track.name} in ${turnNumber} turns!`, false);
-            }
-            spawnConfetti();
-          } else {
-            showEndModal('🏁', `${winner.name} Wins!`, `${winner.name} crossed the checkered line first on ${track.name}.`, true);
-          }
-        }
-      }
-
-      function showEndModal(icon, title, message, isWarn) {
-        document.getElementById('overlayIcon').textContent = icon;
-        document.getElementById('overlayTitle').textContent = title;
-        document.getElementById('overlayMessage').textContent = message;
-
-        const sorted = [...cars].sort((a, b) => b.progressScore - a.progressScore);
-        document.getElementById('overlayStandings').innerHTML = sorted.map((c, i) => `
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-slate-200">${i + 1}. <span style="color:${c.color}">&#9679;</span> ${c.name}</span>
-            <span class="font-mono-tech text-slate-400">Lap ${Math.min(c.lap, totalLaps)}/${totalLaps} &bull; ${c.status}</span>
-          </div>
-        `).join('');
-
-        const box = document.getElementById('overlayBox');
-        box.classList.toggle('border-red-500/80', isWarn);
-        box.classList.toggle('border-emerald-400/80', !isWarn);
-        document.getElementById('overlayModal').classList.remove('hidden');
-      }
-
-      // ============================================================
-      // CANVAS RENDERING
-      // ============================================================
-      function resizeCanvas() {
-        const dpr = window.devicePixelRatio || 1;
-        const rect = wrapper.getBoundingClientRect();
-        canvas.width = Math.max(320, Math.floor(rect.width * dpr));
-        canvas.height = Math.max(192, Math.floor(rect.height * dpr));
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        draw(1);
-      }
-
-      function draw(animProgress = 1) {
-        const w = wrapper.clientWidth;
-        const h = wrapper.clientHeight;
-        if (w <= 0 || h <= 0) return;
-
-        const cellW = w / COLS;
-        const cellH = h / ROWS;
-
-        // 1. Subtle alternating grass background
-        for (let r = 0; r < ROWS; r++) {
-          for (let c = 0; c < COLS; c++) {
-            if (!track.road[r][c]) {
-              ctx.fillStyle = (r + c) % 2 === 0 ? '#165231' : '#13472b';
-              ctx.fillRect(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5);
-            }
-          }
-        }
-
-        // 2. Dark asphalt road & red/white apex curbing on road edges
-        const curbT = Math.max(2, Math.min(cellW, cellH) * 0.16);
-        for (let r = 0; r < ROWS; r++) {
-          for (let c = 0; c < COLS; c++) {
-            if (!track.road[r][c]) continue;
-            const x = c * cellW;
-            const y = r * cellH;
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(x, y, cellW + 0.5, cellH + 0.5);
-
-            // Red/white curb ticks along grass borders
-            ctx.fillStyle = (r + c) % 2 === 0 ? '#ef4444' : '#f8fafc';
-            if (r > 0 && !track.road[r - 1][c]) ctx.fillRect(x, y, cellW, curbT);
-            if (r < ROWS - 1 && !track.road[r + 1][c]) ctx.fillRect(x, y + cellH - curbT, cellW, curbT);
-            if (c > 0 && !track.road[r][c - 1]) ctx.fillRect(x, y, curbT, cellH);
-            if (c < COLS - 1 && !track.road[r][c + 1]) ctx.fillRect(x + cellW - curbT, y, curbT, cellH);
-          }
-        }
-
-        // 3. Light dashed centerline following the spline
-        ctx.save();
-        ctx.strokeStyle = 'rgba(248, 250, 252, 0.28)';
-        ctx.lineWidth = Math.max(1.2, cellW * 0.08);
-        ctx.setLineDash([6, 8]);
-        ctx.beginPath();
-        track.centerline.forEach((pt, idx) => {
-          const px = (pt.x + 0.5) * cellW;
-          const py = (pt.y + 0.5) * cellH;
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.closePath();
-        ctx.stroke();
-        ctx.restore();
-
-        // 4. Crisp grid lines over both road and grass
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let c = 0; c <= COLS; c++) {
-          const x = Math.round(c * cellW) + 0.5;
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, h);
-        }
-        for (let r = 0; r <= ROWS; r++) {
-          const y = Math.round(r * cellH) + 0.5;
-          ctx.moveTo(0, y);
-          ctx.lineTo(w, y);
-        }
-        ctx.stroke();
-
-        // 5. Coordinate ticks every 5 squares to help kids count
-        ctx.save();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-        ctx.font = `600 ${Math.max(8, Math.round(cellW * 0.36))}px JetBrains Mono, monospace`;
-        ctx.textAlign = 'center';
-        for (let c = 5; c < COLS; c += 5) {
-          ctx.fillText(String(c), (c + 0.5) * cellW, Math.max(10, cellH * 0.65));
-        }
-        ctx.textAlign = 'left';
-        for (let r = 5; r < ROWS; r += 5) {
-          ctx.fillText(String(r), 4, (r + 0.65) * cellH);
-        }
-        ctx.restore();
-
-        // 6. Checkered Start / Finish Line at 12 o'clock
-        const fx = track.startX * cellW + cellW * 0.5;
-        const sq = Math.max(3.5, Math.min(cellW, cellH) * 0.25);
-        for (let r = track.startY - 2; r <= track.startY + 2; r++) {
-          if (r >= 0 && r < ROWS && track.road[r][track.startX]) {
-            const ry = r * cellH;
-            const rowsInCell = Math.ceil(cellH / sq);
-            for (let i = 0; i < rowsInCell; i++) {
-              ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#0f172a';
-              ctx.fillRect(fx - sq / 2, ry + i * sq, sq / 2, sq);
-              ctx.fillStyle = i % 2 === 0 ? '#0f172a' : '#ffffff';
-              ctx.fillRect(fx, ry + i * sq, sq / 2, sq);
-            }
-          }
-        }
-
-        // 7. Movement Trails (dashed momentum lines + past dots)
-        for (const car of cars) {
-          if (car.trail.length < 2) continue;
-          ctx.save();
-          ctx.strokeStyle = car.color;
-          ctx.globalAlpha = 0.55;
-          ctx.lineWidth = Math.max(1.5, cellW * 0.09);
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          car.trail.forEach((pt, idx) => {
-            const px = (pt.x + 0.5) * cellW;
-            const py = (pt.y + 0.5) * cellH;
-            if (idx === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          });
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = car.color;
-          for (let i = 0; i < car.trail.length - 1; i++) {
-            const pt = car.trail[i];
-            ctx.beginPath();
-            ctx.arc((pt.x + 0.5) * cellW, (pt.y + 0.5) * cellH, Math.max(1.8, cellW * 0.1), 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        }
-
-        // 8. Draw Cars with directional nose/arrow
-        for (const car of cars) {
-          let gx = car.x;
-          let gy = car.y;
-          if (animState) {
-            const tr = animState.transitions.find(item => item.car === car);
-            if (tr) {
-              gx = tr.fromX + (tr.toX - tr.fromX) * animProgress;
-              gy = tr.fromY + (tr.toY - tr.fromY) * animProgress;
-            }
-          }
-          const px = (clamp(gx, -0.3, COLS - 0.7) + 0.5) * cellW;
-          const py = (clamp(gy, -0.3, ROWS - 0.7) + 0.5) * cellH;
-          const angle = Math.atan2(car.fy, car.fx);
-
-          ctx.save();
-          ctx.translate(px, py);
-          ctx.rotate(angle);
-
-          ctx.shadowColor = car.glow;
-          ctx.shadowBlur = car.isPlayer ? 12 : 7;
-
-          const carL = cellW * 0.85;
-          const carW = cellH * 0.65;
-
-          // Body
-          ctx.fillStyle = car.status === 'CRASHED' ? '#64748b' : car.color;
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.roundRect(-carL / 2, -carW / 2, carL, carW, 4);
-          ctx.fill();
-          ctx.stroke();
-
-          // Directional nose / arrow
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = car.accent;
-          ctx.beginPath();
-          ctx.moveTo(carL * 0.42, 0);
-          ctx.lineTo(carL * 0.06, -carW * 0.28);
-          ctx.lineTo(carL * 0.06, carW * 0.28);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.restore();
-
-          // OFF TRACK badge
-          if (car.status === 'SKIP' && !animState) {
-            ctx.save();
-            ctx.font = `bold ${Math.max(8, Math.round(cellW * 0.36))}px Inter, sans-serif`;
-            ctx.textAlign = 'center';
-            const txt = 'OFF TRACK';
-            const tw = ctx.measureText(txt).width + 8;
-            ctx.fillStyle = 'rgba(245, 158, 11, 0.95)';
-            ctx.beginPath();
-            ctx.roundRect(px - tw / 2, py - cellH * 1.15, tw, 13, 4);
-            ctx.fill();
-            ctx.fillStyle = '#0f172a';
-            ctx.fillText(txt, px, py - cellH * 1.15 + 9.5);
-            ctx.restore();
-          }
-        }
-      }
-
-      // ============================================================
-      // UI UPDATES
-      // ============================================================
-      function updateUI(logMsg = '') {
-        const player = cars.find(c => c.isPlayer);
-        const activeCar = cars[activeCarIdx] || player;
-
-        document.getElementById('lapBadge').textContent = `Lap ${Math.min(player.lap, totalLaps)}/${totalLaps}`;
-        document.getElementById('turnBadge').textContent = `Turn ${turnNumber}`;
-
-        document.getElementById('legendList').innerHTML = cars.map(c => `
-          <span class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full inline-block ${c.isPlayer ? 'ring-2 ring-blue-300/40' : ''}" style="background:${c.color}"></span>
-            ${c.name}
-          </span>
-        `).join('');
-
-        // Update Sequential Turn Order bar
-        document.getElementById('turnOrderBar').innerHTML = cars.map((c, idx) => {
-          const isActive = !gameOver && idx === activeCarIdx && c.status !== 'CRASHED' && c.status !== 'FINISHED';
-          const shortName = c.isPlayer ? 'You (P1)' : c.name.replace('AI ', '');
-          return `
-            <span class="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border border-slate-700 bg-slate-900 text-slate-400 transition ${isActive ? 'turn-pill-active' : ''}">
-              <span class="w-2 h-2 rounded-full" style="background:${c.color}"></span>
-              ${shortName}
-            </span>
-          `;
-        }).join('');
-        document.getElementById('activeTurnText').textContent = gameOver
-          ? 'Race Complete'
-          : (activeCar.isPlayer ? 'Your Turn (Blue)' : `${activeCar.name}'s Turn...`);
-
-        const sorted = [...cars].sort((a, b) => b.progressScore - a.progressScore);
-        document.getElementById('standingsList').innerHTML = sorted.map((c, idx) => {
-          let badge = '<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded text-[9px] font-bold">OK</span>';
-          if (c.status === 'SKIP') badge = '<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded text-[9px] font-bold">SKIP</span>';
-          else if (c.status === 'CRASHED') badge = '<span class="bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded text-[9px] font-bold">OUT</span>';
-          else if (c.status === 'FINISHED') badge = '<span class="bg-sky-500/20 text-sky-300 border border-sky-500/40 px-1.5 py-0.5 rounded text-[9px] font-bold">FIN</span>';
-
-          return `
-            <div class="flex items-center justify-between bg-slate-800/70 border border-slate-700/80 rounded-xl px-2.5 py-1.5">
-              <div class="flex items-center gap-1.5 text-xs font-bold text-white">
-                <span class="font-mono-tech text-[10px] text-slate-400">${idx + 1}.</span>
-                <span class="w-2.5 h-2.5 rounded-full" style="background:${c.color}"></span>
-                <span>${c.name}</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <span class="font-mono-tech text-[10px] text-slate-400">L${Math.min(c.lap, totalLaps)}</span>
-                ${badge}
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        const comp = COMPASS_INFO[`${player.fx},${player.fy}`] || { label: '?', arrow: '?' };
-        const fmt = (n) => (n > 0 ? `+${n}` : `${n}`);
-        document.getElementById('readoutPos').textContent = `(${player.x}, ${player.y})`;
-        document.getElementById('readoutVel').textContent = `(${fmt(player.vx)}, ${fmt(player.vy)})`;
-        document.getElementById('readoutHeading').textContent = `${comp.arrow} ${comp.label} (${fmt(player.fx)},${fmt(player.fy)})`;
-        document.getElementById('readoutSpeed').textContent = `${player.speed} sq/turn`;
-
-        const skipNotice = document.getElementById('skipNotice');
-        const commitBtn = document.getElementById('commitBtn');
-        const isPlayerTurn = !gameOver && activeCar.isPlayer;
-
-        if (isPlayerTurn && player.skipNextTurn) {
-          skipNotice.classList.remove('hidden');
-          commitBtn.textContent = 'Skip Turn (Off Track)';
-        } else {
-          skipNotice.classList.add('hidden');
-          commitBtn.textContent = isPlayerTurn ? 'Commit Move' : `${activeCar.name}'s Turn...`;
-        }
-        commitBtn.disabled = gameOver || isAnimating || !isPlayerTurn;
-
-        if (logMsg) {
-          document.getElementById('turnLog').textContent = logMsg;
-        }
-      }
-
-      function resetRace() {
+// ... existing code ... -->
+      function openMainMenu() {
         clearAiTimer();
-        confettiActive = false;
-        confetti = [];
-        currentTrackKey = document.getElementById('trackSelect').value;
-        totalLaps = parseInt(document.getElementById('lapSelect').value, 10) || 1;
-        aiCount = parseInt(document.getElementById('aiCountSelect').value, 10);
-        if (Number.isNaN(aiCount)) aiCount = 2;
-        track = buildTrack(currentTrackKey);
-        cars = createCars();
-        turnNumber = 1;
-        activeCarIdx = 0; // Player always starts on pole and moves first
-        gameOver = false;
+        inMainMenu = true;
         isAnimating = false;
         animState = null;
-        selectedSteer = 0;
-        hideBlockedNotice();
-        document.querySelectorAll('.steer-btn').forEach(b => {
-          b.classList.toggle('btn-steer-active', parseInt(b.dataset.val, 10) === 0);
-        });
         document.getElementById('overlayModal').classList.add('hidden');
-        const orderLabel = cars.length === 1
-          ? 'Solo Time Trial — make it around the track!'
-          : `F1 Grid (${cars.length} cars) • You start P1 on Pole`;
-        updateUI(`Track: ${track.name} • ${orderLabel}`);
-        draw(1);
+        document.getElementById('mainMenuModal').classList.remove('hidden');
+      }
+
+      function startRaceFromMenu() {
+        inMainMenu = false;
+        document.getElementById('mainMenuModal').classList.add('hidden');
+        resetRace();
+        resizeCanvas();
       }
 
       // ============================================================
       // EVENT LISTENERS (Touch & Mouse)
       // ============================================================
-      document.querySelectorAll('.throttle-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          selectedThrottle = parseInt(btn.dataset.val, 10);
-          document.querySelectorAll('.throttle-btn').forEach(b => b.classList.remove('btn-throttle-active'));
-          btn.classList.add('btn-throttle-active');
-        });
-      });
-
-      document.querySelectorAll('.steer-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          selectedSteer = parseInt(btn.dataset.val, 10);
-          document.querySelectorAll('.steer-btn').forEach(b => b.classList.remove('btn-steer-active'));
-          btn.classList.add('btn-steer-active');
-        });
-      });
-
+// ... existing code ... -->
       document.getElementById('commitBtn').addEventListener('click', commitTurn);
       document.getElementById('resetBtn').addEventListener('click', resetRace);
       document.getElementById('playAgainBtn').addEventListener('click', resetRace);
+      document.getElementById('menuBtn').addEventListener('click', openMainMenu);
+      document.getElementById('endMenuBtn').addEventListener('click', openMainMenu);
+      document.getElementById('startRaceBtn').addEventListener('click', startRaceFromMenu);
       document.getElementById('trackSelect').addEventListener('change', resetRace);
       document.getElementById('lapSelect').addEventListener('change', resetRace);
       document.getElementById('aiCountSelect').addEventListener('change', resetRace);
 
       const rulesModal = document.getElementById('rulesModal');
       document.getElementById('rulesBtn').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+      document.getElementById('menuRulesBtn').addEventListener('click', () => rulesModal.classList.remove('hidden'));
       document.getElementById('closeRulesBtn').addEventListener('click', () => rulesModal.classList.add('hidden'));
       document.getElementById('gotItRulesBtn').addEventListener('click', () => rulesModal.classList.add('hidden'));
 
