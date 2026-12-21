@@ -254,7 +254,10 @@
 
         <!-- Car-Relative Steering -->
         <div class="mb-3">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">2. Steering (Car-Relative)</div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Steering (Car-Relative)</span>
+            <span class="text-[9px] font-mono-tech text-amber-300/90 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">Auto-centers to 0</span>
+          </div>
           <div class="grid grid-cols-3 gap-1.5">
             <button type="button" data-val="-1"
               class="steer-btn border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-1 rounded-xl transition">
@@ -293,9 +296,9 @@
         <button id="closeRulesBtn" type="button" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
       </div>
       <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
-        <li><strong>Predict Without Hints:</strong> Target squares are intentionally hidden. Count grid spaces using your <span class="font-mono-tech text-sky-300">Velocity (vx, vy)</span> and <span class="font-mono-tech text-amber-300">Facing</span> direction!</li>
-        <li><strong>Throttle (Car-Relative):</strong> <em>Accelerate (+1)</em> increases forward speed, <em>Coast (0)</em> keeps momentum, and <em>Brake (-1)</em> slows forward speed (clamped at 0 — no reversing).</li>
-        <li><strong>Steering (Car-Relative):</strong> <em>Left / Right</em> turns relative to the direction your car is currently facing.</li>
+        <li><strong>Predict Without Hints:</strong> Target squares are intentionally hidden. Count grid spaces using your <span class="font-mono-tech text-sky-300">Speed</span>, <span class="font-mono-tech text-sky-300">Velocity (vx, vy)</span>, and <span class="font-mono-tech text-amber-300">Facing</span> direction!</li>
+        <li><strong>Additive Throttle:</strong> <em>Accelerate (+1)</em> increases forward speed, <em>Coast (0)</em> keeps momentum, and <em>Brake (-1)</em> slows forward speed (clamped at 0 — no reversing).</li>
+        <li><strong>Self-Centering Steering:</strong> <em>Left / Right</em> turns relative to your car's current heading <strong>for that turn only</strong>. After every move, steering automatically resets to <em>0 (Straight)</em> so your wheels re-center!</li>
         <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass skips your next turn while AI cars advance.</li>
         <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over).</li>
       </ul>
@@ -532,6 +535,7 @@
             y: sy,
             vx: 0,
             vy: 0,
+            speed: 0,
             fx: 1,
             fy: 0,
             status: 'OK', // 'OK' | 'SKIP' | 'CRASHED' | 'FINISHED'
@@ -552,6 +556,7 @@
             y: Math.max(1, sy - 1),
             vx: 0,
             vy: 0,
+            speed: 0,
             fx: 1,
             fy: 0,
             status: 'OK',
@@ -572,6 +577,7 @@
             y: Math.min(ROWS - 2, sy + 1),
             vx: 0,
             vy: 0,
+            speed: 0,
             fx: 1,
             fy: 0,
             status: 'OK',
@@ -585,7 +591,9 @@
       }
 
       // ============================================================
-      // CAR-RELATIVE VECTOR PHYSICS (Brake clamped at 0 forward speed)
+      // CAR-RELATIVE VECTOR PHYSICS (Additive Speed + Self-Centering Steering)
+      // - Throttle (+1/0/-1) is additive to persistent forward speed (>= 0).
+      // - Steering (-1/0/+1) applies for THIS turn only and resets to 0 each turn.
       // ============================================================
       function clamp(val, min, max) {
         return Math.max(min, Math.min(max, val));
@@ -598,26 +606,15 @@
         const rightX = -fy;
         const rightY = fx;
 
-        // Effective forward throttle: if braking (throttle === -1), clamp so car never reverses
-        let effThrottle = throttle;
-        const forwardDot = car.vx * fx + car.vy * fy;
-        if (throttle === -1 && forwardDot <= 0) {
-          effThrottle = 0;
-        }
+        // 1. Additive forward speed (clamped at 0 — no reversing)
+        const currentSpeed = Math.max(0, car.speed || 0);
+        const newSpeed = Math.max(0, currentSpeed + throttle);
 
-        const dx = clamp(effThrottle * fx + steer * rightX, -1, 1);
-        const dy = clamp(effThrottle * fy + steer * rightY, -1, 1);
+        // 2. Build this turn's displacement vector from forward speed + lateral steering (resets to 0 next turn)
+        const nvx = newSpeed * fx + steer * rightX;
+        const nvy = newSpeed * fy + steer * rightY;
 
-        let nvx = car.vx + dx;
-        let nvy = car.vy + dy;
-
-        // Secondary safety clamp: prevent reversing past 0 along heading when braking
-        if (throttle === -1 && (nvx * fx + nvy * fy) < 0) {
-          nvx = Math.round(nvx - (nvx * fx + nvy * fy) * fx);
-          nvy = Math.round(nvy - (nvx * fx + nvy * fy) * fy);
-        }
-
-        return { vx: nvx, vy: nvy };
+        return { vx: nvx, vy: nvy, speed: newSpeed };
       }
 
       function headingFromVelocity(vx, vy, fallbackFx, fallbackFy) {
@@ -682,7 +679,7 @@
 
         for (const throttle of [-1, 0, 1]) {
           for (const steer of [-1, 0, 1]) {
-            const { vx, vy } = computeNewVelocity(car, throttle, steer);
+            const { vx, vy, speed } = computeNewVelocity(car, throttle, steer);
             const nx = car.x + vx;
             const ny = car.y + vy;
 
@@ -711,7 +708,6 @@
             score += align * 24;
 
             // Gentle speed control for tight hairpins
-            const speed = Math.hypot(vx, vy);
             if (speed > 3.6) score -= (speed - 3.6) * 55;
             if (speed === 0) score -= 45;
 
@@ -805,7 +801,7 @@
             ? { throttle: selectedThrottle, steer: selectedSteer }
             : chooseAIMove(car);
 
-          const { vx, vy } = computeNewVelocity(car, move.throttle, move.steer);
+          const { vx, vy, speed } = computeNewVelocity(car, move.throttle, move.steer);
           const newX = car.x + vx;
           const newY = car.y + vy;
           const newHeading = headingFromVelocity(vx, vy, car.fx, car.fy);
@@ -818,6 +814,7 @@
             toY: newY,
             newVx: vx,
             newVy: vy,
+            newSpeed: speed,
             newFx: newHeading.fx,
             newFy: newHeading.fy
           });
@@ -847,6 +844,7 @@
               const c = tr.car;
               c.vx = tr.newVx;
               c.vy = tr.newVy;
+              c.speed = tr.newSpeed;
               c.fx = tr.newFx;
               c.fy = tr.newFy;
               c.x = tr.toX;
@@ -870,6 +868,12 @@
             animState = null;
             isAnimating = false;
             turnNumber++;
+
+            // Reset steering back to 0 (Straight) after every turn (self-centering wheels)
+            selectedSteer = 0;
+            document.querySelectorAll('.steer-btn').forEach(b => {
+              b.classList.toggle('btn-steer-active', parseInt(b.dataset.val, 10) === 0);
+            });
 
             if (playerWentOff) triggerOffTrackFX();
 
@@ -1158,7 +1162,7 @@
         document.getElementById('readoutPos').textContent = `(${player.x}, ${player.y})`;
         document.getElementById('readoutVel').textContent = `(${fmt(player.vx)}, ${fmt(player.vy)})`;
         document.getElementById('readoutHeading').textContent = `${comp.arrow} ${comp.label} (${fmt(player.fx)},${fmt(player.fy)})`;
-        document.getElementById('readoutSpeed').textContent = `${Math.hypot(player.vx, player.vy).toFixed(1)} sq`;
+        document.getElementById('readoutSpeed').textContent = `${player.speed} sq/turn`;
 
         const skipNotice = document.getElementById('skipNotice');
         const commitBtn = document.getElementById('commitBtn');
@@ -1187,6 +1191,10 @@
         gameOver = false;
         isAnimating = false;
         animState = null;
+        selectedSteer = 0;
+        document.querySelectorAll('.steer-btn').forEach(b => {
+          b.classList.toggle('btn-steer-active', parseInt(b.dataset.val, 10) === 0);
+        });
         document.getElementById('overlayModal').classList.add('hidden');
         updateUI(`Track: ${track.name} • Predict your vector & press Commit Move!`);
         draw(1);
