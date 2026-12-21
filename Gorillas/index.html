@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QBasic Gorillas Remake (Classroom Edition)</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <style>
         body {
             background-color: #111111;
@@ -15,23 +16,23 @@
             justify-content: flex-start;
             margin: 0;
             padding: 10px;
-            /* Removed fixed height/overflow to play nice with Google Sites iframes */
         }
 
         h1 {
             color: #ffff55;
             margin: 0 0 10px 0;
-            font-size: clamp(16px, 4vw, 24px); /* Scales font slightly on small screens */
+            font-size: clamp(16px, 4vw, 24px);
             text-shadow: 2px 2px #000;
             text-align: center;
         }
 
         #game-wrapper {
+            position: relative;
             border: 4px solid #ffffff;
             background-color: #0000aa;
             box-shadow: 0px 10px 30px rgba(0,0,0,0.7);
             width: 100%;
-            max-width: 800px; /* Caps at 800px but shrinks if the Google Site frame is smaller */
+            max-width: 800px;
             box-sizing: border-box;
         }
 
@@ -46,12 +47,24 @@
             align-items: center;
             font-size: clamp(12px, 2.5vw, 16px);
             font-weight: bold;
-            flex-wrap: wrap; /* Allows controls to wrap cleanly if iframe is narrow */
+            flex-wrap: wrap;
             gap: 10px;
         }
 
         .score-box {
             color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .room-badge {
+            background-color: #000000;
+            color: #55ffff;
+            border: 1px solid #55ffff;
+            padding: 2px 6px;
+            font-size: 12px;
+            display: none;
         }
 
         #controls {
@@ -65,21 +78,30 @@
 
         #turn-label {
             color: #ffff55;
-            min-width: 120px;
+            min-width: 130px;
             text-align: center;
         }
 
-        input[type=number] {
+        input[type=number], input[type=text] {
             background-color: #000000;
             color: #ffff55;
             border: 2px solid #ffffff;
             font-family: 'Courier New', monospace;
             font-size: 16px;
             font-weight: bold;
-            width: 50px;
             text-align: center;
             padding: 4px;
-            -moz-appearance: textfield; 
+            -moz-appearance: textfield;
+        }
+
+        input[type=number] {
+            width: 50px;
+        }
+
+        input[type=text] {
+            width: 90px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
         }
 
         input::-webkit-outer-spin-button,
@@ -99,9 +121,9 @@
             color: #ffffff;
             border: 2px solid #ffffff;
             font-family: 'Courier New', monospace;
-            font-size: 16px;
+            font-size: 15px;
             font-weight: bold;
-            padding: 4px 14px;
+            padding: 5px 14px;
             cursor: pointer;
         }
 
@@ -115,11 +137,121 @@
             border-color: #aaaaaa;
         }
 
+        .btn-secondary {
+            background-color: #0055aa;
+        }
+
+        .btn-secondary:hover {
+            background-color: #0077dd;
+        }
+
+        .btn-green {
+            background-color: #007700;
+        }
+
+        .btn-green:hover {
+            background-color: #00aa00;
+        }
+
         canvas {
             display: block;
             background-color: #0000aa;
-            width: 100%; /* Auto-scales visuals to fit the wrapper */
+            width: 100%;
             height: auto;
+        }
+
+        /* LOBBY OVERLAY */
+        #lobby-overlay {
+            position: absolute;
+            inset: 0;
+            background-color: rgba(0, 0, 85, 0.94);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 20;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .lobby-box {
+            border: 3px double #ffffff;
+            background-color: #0000aa;
+            padding: 20px 24px;
+            max-width: 440px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .lobby-box h2 {
+            color: #ffff55;
+            margin: 0 0 12px 0;
+            font-size: 20px;
+        }
+
+        .lobby-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .lobby-tabs button {
+            flex: 1;
+            font-size: 13px;
+            padding: 6px 8px;
+            background-color: #000055;
+        }
+
+        .lobby-tabs button.active {
+            background-color: #aa0000;
+            border-color: #ffff55;
+            color: #ffff55;
+        }
+
+        .lobby-section {
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .lobby-section.active {
+            display: flex;
+        }
+
+        .join-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        #room-code-display {
+            font-size: 28px;
+            color: #55ffff;
+            background-color: #000000;
+            border: 2px solid #55ffff;
+            padding: 6px 18px;
+            letter-spacing: 6px;
+            margin: 4px 0;
+        }
+
+        #net-status {
+            color: #ffff55;
+            font-size: 13px;
+            min-height: 18px;
+        }
+
+        #btn-lobby {
+            font-size: 12px;
+            padding: 3px 8px;
+            background-color: #333333;
+        }
+
+        #btn-lobby:hover {
+            background-color: #555555;
         }
     </style>
 </head>
@@ -129,8 +261,11 @@
 
     <div id="game-wrapper">
         <div id="ui-panel">
-            <div class="score-box">P1: <span id="p1-score">0</span></div>
-            
+            <div class="score-box">
+                <span>P1: <span id="p1-score">0</span></span>
+                <span id="hud-room-badge" class="room-badge"></span>
+            </div>
+
             <div id="controls">
                 <span id="turn-label">Player 1's Turn</span>
                 <span id="input-fields">
@@ -141,10 +276,55 @@
                 <button id="next-round-btn" onclick="nextRound()" style="display:none;">Next Round</button>
             </div>
 
-            <div class="score-box">P2: <span id="p2-score">0</span></div>
+            <div class="score-box">
+                <span>P2: <span id="p2-score">0</span></span>
+                <button id="btn-lobby" onclick="returnToLobby()">Menu</button>
+            </div>
         </div>
 
         <canvas id="gameCanvas" width="800" height="550"></canvas>
+
+        <!-- MULTIPLAYER / MODE LOBBY OVERLAY -->
+        <div id="lobby-overlay">
+            <div class="lobby-box">
+                <h2>SELECT GAME MODE</h2>
+                <div class="lobby-tabs">
+                    <button id="tab-local" class="active" onclick="switchLobbyTab('local')">Local 2P (Same PC)</button>
+                    <button id="tab-online" onclick="switchLobbyTab('online')">Online Room Code</button>
+                </div>
+
+                <!-- LOCAL MODE -->
+                <div id="section-local" class="lobby-section active">
+                    <p style="font-size: 13px; color: #dddddd; margin: 0;">
+                        Pass-and-play on one Chromebook or Smartboard.
+                    </p>
+                    <button class="btn-green" onclick="startLocalGame()">Start Local Game</button>
+                </div>
+
+                <!-- ONLINE ROOM CODE MODE -->
+                <div id="section-online" class="lobby-section">
+                    <p style="font-size: 13px; color: #dddddd; margin: 0;">
+                        Play across two Chromebooks using a 4-letter room code.
+                    </p>
+
+                    <button id="btn-create-room" class="btn-green" onclick="createRoom()">Create Room (Player 1)</button>
+
+                    <div id="host-wait-panel" style="display:none;">
+                        <div style="font-size: 12px; color: #aaaaaa;">SHARE THIS CODE WITH P2:</div>
+                        <div id="room-code-display">----</div>
+                    </div>
+
+                    <div style="border-top: 1px solid #5555aa; width: 100%; margin: 4px 0;"></div>
+
+                    <div class="join-row">
+                        <input type="text" id="join-code-input" maxlength="4" placeholder="CODE" />
+                        <button id="btn-join-room" class="btn-secondary" onclick="joinRoom()">Join Room (P2)</button>
+                    </div>
+
+                    <div id="net-status"></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -159,97 +339,339 @@
         let player1 = { x: 0, y: 0, width: 30, height: 30, score: 0, lastAngle: 45, lastVelocity: 60 };
         let player2 = { x: 0, y: 0, width: 30, height: 30, score: 0, lastAngle: 45, lastVelocity: 60 };
         let activePlayer = 1;
-        
-        // Reverted to a generic ball projectile
+
         let ball = { x: 0, y: 0, vx: 0, vy: 0, active: false };
         let explosion = { x: 0, y: 0, radius: 0, maxRadius: 25, active: false, isKill: false, hitTarget: 0 };
-        
-        const gravity = 0.025; 
+
+        const gravity = 0.025;
         let roundOver = false;
         let victoryText = "";
+        let currentSkylineData = null;
 
-        function initGame() {
+        // =====================================================================
+        // MULTIPLAYER (MQTT OVER SECURE WEBSOCKETS - SAME SETUP AS TILE PLACER)
+        // =====================================================================
+        const MQTT_BROKERS = [
+            'wss://broker.emqx.io:8084/mqtt',
+            'wss://broker.hivemq.com:8884/mqtt'
+        ];
+        const ROOM_NAMESPACE = 'gorillas-bas/rooms';
+
+        let net = {
+            mode: 'local', // 'local' | 'online'
+            client: null,
+            brokerIndex: 0,
+            roomCode: '',
+            role: 0,       // 1 = Host (P1), 2 = Guest (P2)
+            connected: false,
+            peerJoined: false
+        };
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return code;
+        }
+
+        function setNetStatus(msg, color = '#ffff55') {
+            const el = document.getElementById('net-status');
+            el.style.color = color;
+            el.innerText = msg;
+        }
+
+        function switchLobbyTab(tab) {
+            document.getElementById('tab-local').classList.toggle('active', tab === 'local');
+            document.getElementById('tab-online').classList.toggle('active', tab === 'online');
+            document.getElementById('section-local').classList.toggle('active', tab === 'local');
+            document.getElementById('section-online').classList.toggle('active', tab === 'online');
+        }
+
+        function disconnectMqtt() {
+            if (net.client) {
+                try { net.client.end(true); } catch (e) {}
+                net.client = null;
+            }
+            net.connected = false;
+            net.peerJoined = false;
+        }
+
+        function publishNet(payload) {
+            if (!net.client || !net.connected || !net.roomCode) return;
+            const topic = `${ROOM_NAMESPACE}/${net.roomCode}`;
+            net.client.publish(topic, JSON.stringify({ ...payload, sender: net.role }));
+        }
+
+        function connectMqtt(roomCode, role, onReady) {
+            disconnectMqtt();
+            net.roomCode = roomCode;
+            net.role = role;
+            net.mode = 'online';
+
+            const brokerUrl = MQTT_BROKERS[net.brokerIndex];
+            const clientId = `gorillas_${role}_${roomCode}_${Math.random().toString(16).slice(2, 8)}`;
+
+            setNetStatus(`Connecting to room ${roomCode}...`);
+
+            const client = mqtt.connect(brokerUrl, {
+                clientId,
+                clean: true,
+                connectTimeout: 6000,
+                reconnectPeriod: 2000
+            });
+            net.client = client;
+
+            const topic = `${ROOM_NAMESPACE}/${roomCode}`;
+
+            client.on('connect', () => {
+                net.connected = true;
+                client.subscribe(topic, (err) => {
+                    if (err) {
+                        setNetStatus('Subscription failed. Try again.', '#ff5555');
+                        return;
+                    }
+                    if (onReady) onReady();
+                });
+            });
+
+            client.on('message', (_topic, message) => {
+                let data;
+                try { data = JSON.parse(message.toString()); } catch (e) { return; }
+                if (data.sender === net.role) return; // Ignore own echo
+                handleNetMessage(data);
+            });
+
+            client.on('error', () => {
+                if (net.brokerIndex + 1 < MQTT_BROKERS.length) {
+                    net.brokerIndex++;
+                    setNetStatus('Retrying backup server...', '#ffaa55');
+                    connectMqtt(roomCode, role, onReady);
+                } else {
+                    setNetStatus('Connection failed. Check network.', '#ff5555');
+                }
+            });
+        }
+
+        function createRoom() {
+            const code = generateRoomCode();
+            document.getElementById('room-code-display').innerText = code;
+            document.getElementById('host-wait-panel').style.display = 'block';
+            document.getElementById('btn-create-room').disabled = true;
+            document.getElementById('btn-join-room').disabled = true;
+
+            connectMqtt(code, 1, () => {
+                setNetStatus('Waiting for Player 2 to join...', '#55ffff');
+            });
+        }
+
+        function joinRoom() {
+            const raw = document.getElementById('join-code-input').value.trim().toUpperCase();
+            if (raw.length !== 4) {
+                setNetStatus('Enter a 4-character room code.', '#ff5555');
+                return;
+            }
+            document.getElementById('btn-create-room').disabled = true;
+            document.getElementById('btn-join-room').disabled = true;
+
+            connectMqtt(raw, 2, () => {
+                setNetStatus(`Joined ${raw}! Waiting for host...`, '#55ffff');
+                publishNet({ type: 'JOIN' });
+            });
+        }
+
+        function handleNetMessage(data) {
+            if (data.type === 'JOIN' && net.role === 1) {
+                net.peerJoined = true;
+                player1.score = 0;
+                player2.score = 0;
+                document.getElementById('p1-score').innerText = '0';
+                document.getElementById('p2-score').innerText = '0';
+                const skyline = buildSkylineData();
+                publishNet({ type: 'START_ROUND', skyline, resetScores: true });
+                startRoundWithData(skyline);
+                hideLobby();
+            } else if (data.type === 'START_ROUND') {
+                net.peerJoined = true;
+                if (data.resetScores) {
+                    player1.score = 0;
+                    player2.score = 0;
+                    document.getElementById('p1-score').innerText = '0';
+                    document.getElementById('p2-score').innerText = '0';
+                }
+                startRoundWithData(data.skyline);
+                hideLobby();
+            } else if (data.type === 'FIRE') {
+                executeShot(data.angle, data.velocity);
+            } else if (data.type === 'REQUEST_NEXT_ROUND' && net.role === 1) {
+                const skyline = buildSkylineData();
+                publishNet({ type: 'START_ROUND', skyline, resetScores: false });
+                startRoundWithData(skyline);
+            }
+        }
+
+        function hideLobby() {
+            document.getElementById('lobby-overlay').style.display = 'none';
+            const badge = document.getElementById('hud-room-badge');
+            if (net.mode === 'online') {
+                badge.style.display = 'inline';
+                badge.innerText = `RM:${net.roomCode} (P${net.role})`;
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function returnToLobby() {
+            disconnectMqtt();
+            net.mode = 'local';
+            net.role = 0;
+            net.roomCode = '';
+            document.getElementById('host-wait-panel').style.display = 'none';
+            document.getElementById('btn-create-room').disabled = false;
+            document.getElementById('btn-join-room').disabled = false;
+            document.getElementById('hud-room-badge').style.display = 'none';
+            setNetStatus('');
+            document.getElementById('lobby-overlay').style.display = 'flex';
+        }
+
+        function startLocalGame() {
+            disconnectMqtt();
+            net.mode = 'local';
+            net.role = 0;
             player1.score = 0;
             player2.score = 0;
+            document.getElementById('p1-score').innerText = '0';
+            document.getElementById('p2-score').innerText = '0';
+            hideLobby();
             initRound();
         }
 
+        // =====================================================================
+        // GAME LOGIC
+        // =====================================================================
         function initRound() {
-            generateSkyline();
+            const skyline = buildSkylineData();
+            startRoundWithData(skyline);
+        }
+
+        function startRoundWithData(skylineData) {
+            currentSkylineData = skylineData;
+            drawSkylineFromData(skylineData);
             activePlayer = 1;
             roundOver = false;
             victoryText = "";
-            
-            document.getElementById('turn-label').innerText = "Player 1's Turn";
+            ball.active = false;
+            explosion.active = false;
+
             document.getElementById('input-fields').style.display = 'inline';
             document.getElementById('fire-btn').style.display = 'inline';
-            document.getElementById('fire-btn').disabled = false;
             document.getElementById('next-round-btn').style.display = 'none';
 
-            updateInputFields(player1.lastAngle, player1.lastVelocity);
+            updateTurnUI();
         }
 
-        function updateInputFields(angle, velocity) {
+        function isMyTurn() {
+            if (net.mode === 'local') return true;
+            return activePlayer === net.role;
+        }
+
+        function updateTurnUI() {
+            const canAct = isMyTurn() && !ball.active && !explosion.active && !roundOver;
+            const label = document.getElementById('turn-label');
+
+            if (net.mode === 'online') {
+                label.innerText = isMyTurn()
+                    ? `Your Turn (P${activePlayer})`
+                    : `P${activePlayer}'s Turn...`;
+            } else {
+                label.innerText = `Player ${activePlayer}'s Turn`;
+            }
+
+            document.getElementById('fire-btn').disabled = !canAct;
+            document.getElementById('angle-input').disabled = !canAct;
+            document.getElementById('velocity-input').disabled = !canAct;
+
+            if (activePlayer === 1) {
+                updateInputFields(player1.lastAngle, player1.lastVelocity, canAct);
+            } else {
+                updateInputFields(player2.lastAngle, player2.lastVelocity, canAct);
+            }
+        }
+
+        function updateInputFields(angle, velocity, shouldFocus) {
             const angleInput = document.getElementById('angle-input');
             const velInput = document.getElementById('velocity-input');
-            
             angleInput.value = angle;
             velInput.value = velocity;
-            
-            angleInput.focus();
-            angleInput.select();
+
+            if (shouldFocus) {
+                angleInput.focus();
+                angleInput.select();
+            }
         }
 
-        function generateSkyline() {
-            bgCtx.fillStyle = '#0000aa'; 
-            bgCtx.fillRect(0, 0, 800, 550);
-            
+        function buildSkylineData() {
             let currentX = 0;
             let buildings = [];
+            const colors = ['#00aaaa', '#aa00aa', '#aaaaaa'];
 
             while (currentX < 800) {
                 let bWidth = Math.floor(Math.random() * 50) + 65;
                 let bHeight = Math.floor(Math.random() * 220) + 130;
                 if (currentX + bWidth > 800) bWidth = 800 - currentX;
-                
-                const colors = ['#00aaaa', '#aa00aa', '#aaaaaa'];
                 let color = colors[Math.floor(Math.random() * colors.length)];
-                
-                bgCtx.fillStyle = color;
-                bgCtx.fillRect(currentX, 550 - bHeight, bWidth, bHeight);
-                
-                bgCtx.fillStyle = '#ffff55'; 
+
+                let windows = [];
                 for (let wy = 550 - bHeight + 20; wy < 530; wy += 30) {
                     for (let wx = currentX + 12; wx < currentX + bWidth - 15; wx += 20) {
-                        if (Math.random() > 0.15) {
-                            bgCtx.fillRect(wx, wy, 8, 12);
-                        } else {
-                            bgCtx.fillStyle = '#333333'; 
-                            bgCtx.fillRect(wx, wy, 8, 12);
-                            bgCtx.fillStyle = '#ffff55';
-                        }
+                        windows.push({ x: wx, y: wy, lit: Math.random() > 0.15 });
                     }
                 }
-                
-                buildings.push({x: currentX, width: bWidth, height: bHeight});
+
+                buildings.push({ x: currentX, width: bWidth, height: bHeight, color, windows });
                 currentX += bWidth;
             }
-            
+            return buildings;
+        }
+
+        function drawSkylineFromData(buildings) {
+            bgCtx.fillStyle = '#0000aa';
+            bgCtx.fillRect(0, 0, 800, 550);
+
+            for (const b of buildings) {
+                bgCtx.fillStyle = b.color;
+                bgCtx.fillRect(b.x, 550 - b.height, b.width, b.height);
+
+                for (const w of b.windows) {
+                    bgCtx.fillStyle = w.lit ? '#ffff55' : '#333333';
+                    bgCtx.fillRect(w.x, w.y, 8, 12);
+                }
+            }
+
             let b1 = buildings[1];
             player1.x = b1.x + Math.floor(b1.width / 2) - 15;
             player1.y = 550 - b1.height - 30;
-            
+
             let b2 = buildings[buildings.length - 2];
             player2.x = b2.x + Math.floor(b2.width / 2) - 15;
             player2.y = 550 - b2.height - 30;
         }
 
         function launch() {
-            if (ball.active || explosion.active || roundOver) return;
-            
+            if (ball.active || explosion.active || roundOver || !isMyTurn()) return;
+
             let angle = parseFloat(document.getElementById('angle-input').value) || 0;
             let velocity = parseFloat(document.getElementById('velocity-input').value) || 0;
-            
+
+            if (net.mode === 'online') {
+                publishNet({ type: 'FIRE', angle, velocity });
+            }
+
+            executeShot(angle, velocity);
+        }
+
+        function executeShot(angle, velocity) {
             if (activePlayer === 1) {
                 player1.lastAngle = angle;
                 player1.lastVelocity = velocity;
@@ -259,13 +681,15 @@
             }
 
             document.getElementById('fire-btn').disabled = true;
-            
+            document.getElementById('angle-input').disabled = true;
+            document.getElementById('velocity-input').disabled = true;
+
             let angleRad = (angle * Math.PI) / 180;
-            let speedScale = 0.035; 
-            
+            let speedScale = 0.035;
+
             ball.vx = Math.cos(angleRad) * velocity * speedScale;
             ball.vy = -Math.sin(angleRad) * velocity * speedScale;
-            
+
             if (activePlayer === 2) {
                 ball.vx = -ball.vx;
                 ball.x = player2.x - 5;
@@ -274,7 +698,7 @@
                 ball.x = player1.x + player1.width + 5;
                 ball.y = player1.y - 10;
             }
-            
+
             ball.active = true;
         }
 
@@ -295,14 +719,7 @@
 
         function nextTurn() {
             activePlayer = activePlayer === 1 ? 2 : 1;
-            document.getElementById('turn-label').innerText = `Player ${activePlayer}'s Turn`;
-            document.getElementById('fire-btn').disabled = false;
-            
-            if (activePlayer === 1) {
-                updateInputFields(player1.lastAngle, player1.lastVelocity);
-            } else {
-                updateInputFields(player2.lastAngle, player2.lastVelocity);
-            }
+            updateTurnUI();
         }
 
         function handleWin(hitTarget) {
@@ -316,7 +733,7 @@
             }
             document.getElementById('p1-score').innerText = player1.score;
             document.getElementById('p2-score').innerText = player2.score;
-            
+
             document.getElementById('input-fields').style.display = 'none';
             document.getElementById('fire-btn').style.display = 'none';
             document.getElementById('next-round-btn').style.display = 'inline';
@@ -324,7 +741,17 @@
         }
 
         function nextRound() {
-            initRound();
+            if (net.mode === 'online') {
+                if (net.role === 1) {
+                    const skyline = buildSkylineData();
+                    publishNet({ type: 'START_ROUND', skyline, resetScores: false });
+                    startRoundWithData(skyline);
+                } else {
+                    publishNet({ type: 'REQUEST_NEXT_ROUND' });
+                }
+            } else {
+                initRound();
+            }
         }
 
         function update() {
@@ -332,20 +759,20 @@
                 ball.vy += gravity;
                 ball.x += ball.vx;
                 ball.y += ball.vy;
-                
+
                 if (ball.x < 0 || ball.x > 800 || ball.y > 550) {
                     ball.active = false;
                     nextTurn();
                     return;
                 }
-                
+
                 let hit = checkGorillaHit(ball.x, ball.y);
                 if (hit > 0) {
                     ball.active = false;
                     triggerExplosion(ball.x, ball.y, true, hit);
                     return;
                 }
-                
+
                 if (ball.y >= 0 && ball.y < 550 && ball.x >= 0 && ball.x < 800) {
                     let pixel = bgCtx.getImageData(Math.floor(ball.x), Math.floor(ball.y), 1, 1).data;
                     if (pixel[0] !== 0 || pixel[1] !== 0 || pixel[2] !== 170) {
@@ -355,17 +782,17 @@
                     }
                 }
             }
-            
+
             if (explosion.active) {
                 explosion.radius += 0.4;
                 if (explosion.radius >= explosion.maxRadius) {
                     explosion.active = false;
-                    
+
                     bgCtx.fillStyle = '#0000aa';
                     bgCtx.beginPath();
                     bgCtx.arc(explosion.x, explosion.y, explosion.maxRadius, 0, Math.PI * 2);
                     bgCtx.fill();
-                    
+
                     if (explosion.isKill) {
                         handleWin(explosion.hitTarget);
                     } else {
@@ -381,22 +808,21 @@
             drawSun(ctx);
             drawGorilla(ctx, player1.x, player1.y);
             drawGorilla(ctx, player2.x, player2.y);
-            
-            // Draw generic ball
+
             if (ball.active) {
                 ctx.fillStyle = '#ffff55';
                 ctx.beginPath();
                 ctx.arc(ball.x, ball.y, 4, 0, Math.PI * 2);
                 ctx.fill();
             }
-            
+
             if (explosion.active) {
                 ctx.fillStyle = Math.floor(explosion.radius * 2) % 2 === 0 ? '#ff5555' : '#ffff55';
                 ctx.beginPath();
                 ctx.arc(explosion.x, explosion.y, explosion.radius, 0, Math.PI * 2);
                 ctx.fill();
             }
-            
+
             if (roundOver) {
                 ctx.fillStyle = '#ffff55';
                 ctx.font = 'bold 36px "Courier New", monospace';
@@ -406,16 +832,16 @@
         }
 
         function drawGorilla(context, x, y) {
-            context.fillStyle = '#aa5500'; 
-            context.fillRect(x + 4, y + 8, 22, 22); 
-            context.fillRect(x + 8, y, 14, 10); 
-            
-            context.fillRect(x, y + 6, 4, 18); 
-            context.fillRect(x + 26, y + 6, 4, 18); 
-            
-            context.fillStyle = '#ffaa55'; 
-            context.fillRect(x + 10, y + 3, 10, 5); 
-            context.fillRect(x + 8, y + 14, 14, 12); 
+            context.fillStyle = '#aa5500';
+            context.fillRect(x + 4, y + 8, 22, 22);
+            context.fillRect(x + 8, y, 14, 10);
+
+            context.fillRect(x, y + 6, 4, 18);
+            context.fillRect(x + 26, y + 6, 4, 18);
+
+            context.fillStyle = '#ffaa55';
+            context.fillRect(x + 10, y + 3, 10, 5);
+            context.fillRect(x + 8, y + 14, 14, 12);
 
             context.fillStyle = '#000000';
             context.fillRect(x + 11, y + 4, 2, 2);
@@ -427,15 +853,15 @@
             context.beginPath();
             context.arc(400, 65, 20, 0, Math.PI * 2);
             context.fill();
-            
+
             context.fillStyle = '#0000aa';
-            context.fillRect(393, 58, 3, 3); 
-            context.fillRect(404, 58, 3, 3); 
-            
+            context.fillRect(393, 58, 3, 3);
+            context.fillRect(404, 58, 3, 3);
+
             context.strokeStyle = '#0000aa';
             context.lineWidth = 2;
             context.beginPath();
-            context.arc(400, 65, 8, 0.1 * Math.PI, 0.9 * Math.PI); 
+            context.arc(400, 65, 8, 0.1 * Math.PI, 0.9 * Math.PI);
             context.stroke();
         }
 
@@ -446,13 +872,17 @@
         }
 
         window.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' && !document.getElementById('fire-btn').disabled) {
-                launch();
+            if (e.key === 'Enter' && document.getElementById('lobby-overlay').style.display === 'none') {
+                if (!document.getElementById('fire-btn').disabled && !roundOver) {
+                    launch();
+                } else if (roundOver) {
+                    nextRound();
+                }
             }
         });
 
         window.onload = function() {
-            initGame();
+            initRound();
             gameLoop();
         };
     </script>
