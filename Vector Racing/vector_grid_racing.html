@@ -1004,6 +1004,39 @@
           return b.totalProgress - a.totalProgress;
         });
       }
+
+      // Restore the end-of-race / crash modal renderer
+      function showOverlay(icon, title, message, borderClass = 'border-slate-600') {
+        const modal = document.getElementById('overlayModal');
+        const box = document.getElementById('overlayBox');
+        document.getElementById('overlayIcon').textContent = icon;
+        document.getElementById('overlayTitle').textContent = title;
+        document.getElementById('overlayMessage').textContent = message;
+        box.className = `bg-slate-900 border-2 ${borderClass} rounded-2xl p-6 max-w-md w-full text-center shadow-2xl`;
+
+        const sorted = getSortedStandings();
+        const standingsEl = document.getElementById('overlayStandings');
+        standingsEl.innerHTML = sorted.map((c, idx) => {
+          const finishNote = c.status === 'FINISHED' && c.finishX !== null
+            ? ` &bull; +${c.finishX - track.startX} sq`
+            : '';
+          return `
+            <div class="flex items-center justify-between">
+              <span class="flex items-center gap-1.5 font-semibold text-slate-100">
+                <span class="text-slate-400 font-mono-tech">${idx + 1}.</span>
+                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${c.color}"></span>
+                ${c.name}
+              </span>
+              <span class="font-mono-tech text-[11px] text-slate-400">
+                Lap ${c.lap}/${totalLaps} &bull; ${c.status}${finishNote}
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        modal.classList.remove('hidden');
+      }
+
       function resolveFinalRound() {
         gameOver = true;
         finalRoundActive = false;
