@@ -62,61 +62,64 @@
       color: #fff;
       box-shadow: 0 0 14px rgba(148, 163, 184, 0.35);
     }
-      function distPointToSegment(px, py, x1, y1, x2, y2) {
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        const lenSq = dx * dx + dy * dy;
-        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
-        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-      }
-
-      function updateWaypoints(car, prevX, prevY) {
-        if (car.status === 'CRASHED' || car.status === 'FINISHED') return;
-
-        const wpCount = track.waypoints.length;
-
-        // Advance through any waypoints touched along the full movement segment
-        let advanced = true;
-        while (advanced && car.nextWaypoint !== 0) {
-          advanced = false;
-          const target = track.waypoints[car.nextWaypoint];
-          const segDist = distPointToSegment(target.x, target.y, prevX, prevY, car.x, car.y);
-          if (segDist <= track.halfWidth + 2.8) {
-            car.nextWaypoint = (car.nextWaypoint + 1) % wpCount;
-            advanced = true;
-          }
-        }
-
-        // Check finish-line crossing on the SAME move once nextWaypoint === 0
-        if (car.nextWaypoint === 0) {
-          const crossedX = prevX < track.startX && car.x >= track.startX;
-          let yAtLine = car.y;
-          if (crossedX && car.x !== prevX) {
-            const frac = (track.startX - prevX) / (car.x - prevX);
-            yAtLine = prevY + frac * (car.y - prevY);
-          }
-          const crossedLine = crossedX && Math.abs(yAtLine - track.startY) <= track.halfWidth + 2.2;
-          if (crossedLine) {
-            if (car.lap >= totalLaps) {
-              car.status = 'FINISHED';
-              car.finishedTurn = turnNumber;
-              car.totalProgress = totalLaps * wpCount;
-            } else {
-              car.lap += 1;
-              car.nextWaypoint = 1;
-              car.totalProgress = (car.lap - 1) * wpCount;
-            }
-            return;
-          }
-        }
-
-        // Compute continuous progress for standings
-        const completed = car.nextWaypoint === 0 ? wpCount - 0.1 : car.nextWaypoint - 1;
-        const nextWp = track.waypoints[car.nextWaypoint];
-        const nextDist = Math.hypot(car.x - nextWp.x, car.y - nextWp.y);
-        const frac = Math.max(0, 1 - nextDist / 12);
-        car.totalProgress = (car.lap - 1) * wpCount + completed + frac;
+    .btn-steer-active[data-val="1"] {
+      background: linear-gradient(135deg, #a855f7, #7e22ce);
+      border-color: #e9d5ff;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.5);
+    }
+    /* Primary Action Buttons (Start Race, Commit Move, Restart, Got It) */
+    .commit-btn {
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      border: 1px solid #7dd3fc;
+      box-shadow: 0 4px 16px rgba(14, 165, 233, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.15s ease;
+    }
+    .commit-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #3b82f6, #0ea5e9);
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.5);
+      transform: translateY(-1px);
+    }
+    .commit-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .commit-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    /* Active Turn Order Pill */
+    .turn-pill-active {
+      border-color: #38bdf8 !important;
+      background: rgba(14, 165, 233, 0.22) !important;
+      color: #f8fafc !important;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+    }
+    /* Screen shake on off-track / crash / blocked move */
+    @keyframes shakeHit {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .shake-hit {
+      animation: shakeHit 0.32s ease;
+    }
+    /* Win confetti */
+    .confetti-piece {
+      position: fixed;
+      top: -12px;
+      width: 9px;
+      height: 9px;
+      z-index: 60;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      to {
+        transform: translateY(105vh) rotate(720deg);
+        opacity: 0.8;
       }
     }
   </style>
@@ -397,7 +400,7 @@
         <button id="closeRulesBtn" type="button" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
       </div>
       <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
-        <li><strong>Predict Without Hints:</strong> Target squares are intentionally hidden. Count grid spaces using your <span class="font-mono-tech text-sky-300">Speed</span>, <span class="font-mono-tech text-sky-300">Velocity (vx, vy)</span>, and <span class="font-mono-tech text-amber-300">Facing</span> direction!</li>
+        <li><strong>Live Move Preview:</strong> Selecting a Throttle &amp; Steering combination shows a dotted line and translucent ghost car at your landing spot, oriented to the direction it will face. Cyan means on-track, amber means off-track, and red means blocked or out of bounds.</li>
         <li><strong>Additive Throttle:</strong> <em>Accelerate (+1)</em> increases forward speed, <em>Coast (0)</em> keeps momentum, and <em>Brake (-1)</em> slows forward speed (clamped at 0 — no reversing).</li>
         <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road—just like changing lanes!</li>
         <li><strong>Sequential Turns:</strong> Cars move one at a time in F1 grid order, starting with <em>You (Blue)</em> on Pole Position (P1).</li>
@@ -820,16 +823,41 @@
         return { vx: nvx, vy: nvy, speed: newSpeed };
       }
 
-      function updateWaypoints(car, prevX) {
+      function distPointToSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function updateWaypoints(car, prevX, prevY) {
         if (car.status === 'CRASHED' || car.status === 'FINISHED') return;
 
         const wpCount = track.waypoints.length;
-        const target = track.waypoints[car.nextWaypoint];
-        const dist = Math.hypot(car.x - target.x, car.y - target.y);
 
+        // Advance through any waypoints touched along the full movement segment
+        let advanced = true;
+        while (advanced && car.nextWaypoint !== 0) {
+          advanced = false;
+          const target = track.waypoints[car.nextWaypoint];
+          const segDist = distPointToSegment(target.x, target.y, prevX, prevY, car.x, car.y);
+          if (segDist <= track.halfWidth + 2.8) {
+            car.nextWaypoint = (car.nextWaypoint + 1) % wpCount;
+            advanced = true;
+          }
+        }
+
+        // Check finish-line crossing on the SAME move once nextWaypoint === 0
         if (car.nextWaypoint === 0) {
-          // Must actually cross start/finish line x = startX left-to-right
-          const crossedLine = prevX < track.startX && car.x >= track.startX && Math.abs(car.y - track.startY) <= track.halfWidth + 2.2;
+          const crossedX = prevX < track.startX && car.x >= track.startX;
+          let yAtLine = car.y;
+          if (crossedX && car.x !== prevX) {
+            const frac = (track.startX - prevX) / (car.x - prevX);
+            yAtLine = prevY + frac * (car.y - prevY);
+          }
+          const crossedLine = crossedX && Math.abs(yAtLine - track.startY) <= track.halfWidth + 2.2;
           if (crossedLine) {
             if (car.lap >= totalLaps) {
               car.status = 'FINISHED';
@@ -840,18 +868,16 @@
               car.nextWaypoint = 1;
               car.totalProgress = (car.lap - 1) * wpCount;
             }
+            return;
           }
-        } else {
-          if (dist <= track.halfWidth + 2.8) {
-            car.nextWaypoint = (car.nextWaypoint + 1) % wpCount;
-          }
-          // Compute continuous progress for standings
-          const completed = car.nextWaypoint === 0 ? wpCount - 0.1 : car.nextWaypoint - 1;
-          const nextWp = track.waypoints[car.nextWaypoint];
-          const nextDist = Math.hypot(car.x - nextWp.x, car.y - nextWp.y);
-          const frac = Math.max(0, 1 - nextDist / 12);
-          car.totalProgress = (car.lap - 1) * wpCount + completed + frac;
         }
+
+        // Compute continuous progress for standings
+        const completed = car.nextWaypoint === 0 ? wpCount - 0.1 : car.nextWaypoint - 1;
+        const nextWp = track.waypoints[car.nextWaypoint];
+        const nextDist = Math.hypot(car.x - nextWp.x, car.y - nextWp.y);
+        const frac = Math.max(0, 1 - nextDist / 12);
+        car.totalProgress = (car.lap - 1) * wpCount + completed + frac;
       }
 
       // ============================================================
@@ -1398,6 +1424,7 @@
         ctx.closePath();
         ctx.stroke();
         ctx.restore();
+
         // 5. Checkered Start / Finish Line at 12 o'clock ONLY
         const sfX = track.startX * cw;
         for (let r = 0; r < ROWS; r++) {
@@ -1454,6 +1481,73 @@
           });
           ctx.restore();
         });
+
+        // 7b. Live move preview (dotted path + ghost car) for player's turn
+        const activePlayer = cars[activeCarIdx];
+        const showPreview = !inMainMenu && !gameOver && !isAnimating &&
+          activePlayer && activePlayer.isPlayer &&
+          !(activePlayer.skipNextTurn || activePlayer.skipTurnsRemaining > 0 || activePlayer.status === 'SKIP');
+
+        if (showPreview) {
+          const next = computeNewVelocity(activePlayer, selectedThrottle, selectedSteer);
+          const gx = activePlayer.x + next.vx;
+          const gy = activePlayer.y + next.vy;
+          const fromPx = (activePlayer.x + 0.5) * cw;
+          const fromPy = (activePlayer.y + 0.5) * ch;
+          const toPx = (gx + 0.5) * cw;
+          const toPy = (gy + 0.5) * ch;
+
+          const inBounds = isInBounds(gx, gy);
+          const blocked = inBounds && getOccupyingCar(gx, gy, activePlayer.id);
+          const onRoad = inBounds && isOnRoad(gx, gy);
+
+          let previewColor = '#38bdf8'; // On road & clear
+          if (!inBounds || blocked) {
+            previewColor = '#ef4444';   // Crash or occupied
+          } else if (!onRoad) {
+            previewColor = '#f59e0b';   // Off-track grass warning
+          }
+
+          ctx.save();
+          ctx.strokeStyle = previewColor;
+          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(fromPx, fromPy);
+          ctx.lineTo(toPx, toPy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (inBounds) {
+            const h = trackHeadingAt(gx, gy, activePlayer.fx, activePlayer.fy);
+            const gAngle = Math.atan2(h.fy, h.fx);
+            const gLen = Math.min(cw, ch) * 0.72;
+            const gWid = Math.min(cw, ch) * 0.46;
+
+            ctx.translate(toPx, toPy);
+            ctx.rotate(gAngle);
+
+            ctx.globalAlpha = 0.4;
+            ctx.fillStyle = previewColor;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.roundRect(-gLen / 2, -gWid / 2, gLen, gWid, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.75;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(gLen * 0.34, 0);
+            ctx.lineTo(gLen * 0.04, -gWid * 0.28);
+            ctx.lineTo(gLen * 0.04, gWid * 0.28);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
 
         // 8. Draw cars (oriented along facing vector)
         cars.forEach(car => {
@@ -1559,6 +1653,7 @@
         btn.addEventListener('click', () => {
           selectedThrottle = parseInt(btn.dataset.val, 10);
           syncButtonStyles();
+          draw(1);
         });
       });
 
@@ -1566,6 +1661,7 @@
         btn.addEventListener('click', () => {
           selectedSteer = parseInt(btn.dataset.val, 10);
           syncButtonStyles();
+          draw(1);
         });
       });
 
