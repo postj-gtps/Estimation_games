@@ -767,7 +767,53 @@
       // ============================================================
       // EFFECTS (Off-Track / Blocked Shake/Flash & Win Confetti)
       // ============================================================
-      // EFFECTS (Off-Track Shake/Flash & Win Confetti)
+      function triggerOffTrackFX() {
+        canvasSection.classList.remove('shake-hit');
+        void canvasSection.offsetWidth; // restart CSS animation
+        canvasSection.classList.add('shake-hit');
+        flashOverlay.style.opacity = '1';
+        setTimeout(() => { flashOverlay.style.opacity = '0'; }, 220);
+      }
+
+      function spawnConfetti() {
+        confetti = [];
+        confettiActive = true;
+        const colors = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#f8fafc'];
+        const w = wrapper.clientWidth || 800;
+        const h = wrapper.clientHeight || 480;
+        for (let i = 0; i < 120; i++) {
+          confetti.push({
+            x: Math.random() * w,
+            y: -10 - Math.random() * h * 0.4,
+            vx: (Math.random() - 0.5) * 3.2,
+            vy: 2 + Math.random() * 3.5,
+            size: 4 + Math.random() * 5,
+            color: colors[i % colors.length],
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.22
+          });
+        }
+        const loop = () => {
+          if (!confettiActive) return;
+          draw(1);
+          confetti.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vrot;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          });
+          confetti = confetti.filter(p => p.y < h + 20);
+          if (confetti.length > 0) requestAnimationFrame(loop);
+          else confettiActive = false;
+        };
+        requestAnimationFrame(loop);
+      }
+
       // ============================================================
       // SEQUENTIAL TURN EXECUTION (One Car at a Time)
       // ============================================================
@@ -886,11 +932,16 @@
 
             if (wentOff) triggerOffTrackFX();
 
-            checkEndState();
-            if (!gameOver) {
-              advanceToNextCar(logMsg);
-            } else {
-              updateUI(logMsg);
+            try {
+              checkEndState();
+              if (!gameOver) {
+                advanceToNextCar(logMsg);
+              } else {
+                updateUI(logMsg);
+              }
+            } catch (err) {
+              console.error('Turn transition error:', err);
+              advanceToNextCar(logMsg || `${c.name} finished turn.`);
             }
             draw(1);
           }
@@ -913,6 +964,8 @@
         );
 
         const activeCar = cars[activeCarIdx];
+        isAnimating = false;
+        animState = null;
         updateUI(lastLog);
 
         if (!activeCar.isPlayer) {
@@ -923,11 +976,15 @@
       function scheduleAiTurn(aiCar) {
         clearAiTimer();
         aiTurnTimeout = setTimeout(() => {
+          aiTurnTimeout = null;
           if (gameOver || isAnimating) return;
 
-          if (aiCar.skipNextTurn) {
+          if (aiCar.skipNextTurn || aiCar.status === 'SKIP') {
             aiCar.skipNextTurn = false;
             aiCar.status = 'OK';
+            isAnimating = false;
+            animState = null;
+            draw(1);
             advanceToNextCar(`${aiCar.name}: Skipped turn — off track.`);
             return;
           }
