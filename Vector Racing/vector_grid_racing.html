@@ -229,7 +229,28 @@
 
       <!-- Player Vector Readout -->
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
-        <!-- On-Screen Inputs (No Grid Clicking) -->
+        <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Blue Car Vector</h2>
+        <div class="grid grid-cols-2 gap-1.5 font-mono-tech text-[11px]">
+          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
+            <div class="text-[9px] text-slate-400 uppercase">Position</div>
+            <div id="readoutPos" class="text-xs sm:text-sm font-bold text-white">(0, 0)</div>
+          </div>
+          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
+            <div class="text-[9px] text-slate-400 uppercase">Velocity (vx,vy)</div>
+            <div id="readoutVel" class="text-xs sm:text-sm font-bold text-sky-300">(0, 0)</div>
+          </div>
+          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
+            <div class="text-[9px] text-slate-400 uppercase">Facing</div>
+            <div id="readoutHeading" class="text-xs sm:text-sm font-bold text-amber-300">&rarr; E (+1,0)</div>
+          </div>
+          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
+            <div class="text-[9px] text-slate-400 uppercase">Speed</div>
+            <div id="readoutSpeed" class="text-xs sm:text-sm font-bold text-emerald-300">0 sq/turn</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- On-Screen Inputs (No Grid Clicking) -->
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
         <div id="skipNotice" class="hidden mb-2.5 bg-amber-500/20 border border-amber-400/70 text-amber-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
           ⚠️ OFF TRACK — SKIP TURN<br>
