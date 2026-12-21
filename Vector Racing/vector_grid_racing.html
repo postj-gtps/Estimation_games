@@ -397,7 +397,7 @@
         <button id="closeRulesBtn" type="button" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
       </div>
       <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
-        <li><strong>Predict Without Hints:</strong> Target squares are intentionally hidden. Count grid spaces using your <span class="font-mono-tech text-sky-300">Speed</span>, <span class="font-mono-tech text-sky-300">Velocity (vx, vy)</span>, and <span class="font-mono-tech text-amber-300">Facing</span> direction!</li>
+        <li><strong>Live Move Preview:</strong> Selecting a Throttle &amp; Steering combination shows a dotted line and translucent ghost car at your landing spot, oriented to the direction it will face. Cyan means on-track, amber means off-track, and red means blocked or out of bounds.</li>
         <li><strong>Additive Throttle:</strong> <em>Accelerate (+1)</em> increases forward speed, <em>Coast (0)</em> keeps momentum, and <em>Brake (-1)</em> slows forward speed (clamped at 0 — no reversing).</li>
         <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road—just like changing lanes!</li>
         <li><strong>Sequential Turns:</strong> Cars move one at a time in F1 grid order, starting with <em>You (Blue)</em> on Pole Position (P1).</li>
@@ -1359,77 +1359,77 @@
           ctx.moveTo(x, 0);
           ctx.lineTo(x, h);
         }
-        for (let r = 0; r <= ROWS; r++) {
-          const y = r * ch;
-          ctx.moveTo(0, y);
-          ctx.lineTo(w, y);
-        }
-        ctx.stroke();
+        // 8. Draw live move preview (dotted line + ghost car) for player's turn
+        const activePlayer = cars[activeCarIdx];
+        const showPreview = !inMainMenu && !gameOver && !isAnimating &&
+          activePlayer && activePlayer.isPlayer &&
+          !(activePlayer.skipNextTurn || activePlayer.skipTurnsRemaining > 0 || activePlayer.status === 'SKIP');
 
-        // 3. Red / white road curbing edges
-        const curbW = Math.max(2, Math.min(cw, ch) * 0.16);
-        for (let r = 0; r < ROWS; r++) {
-          for (let c = 0; c < COLS; c++) {
-            if (!track.road[r][c]) continue;
-            const x = c * cw;
-            const y = r * ch;
-            const isRed = (r + c) % 2 === 0;
-            ctx.fillStyle = isRed ? '#ef4444' : '#f8fafc';
+        if (showPreview) {
+          const next = computeNewVelocity(activePlayer, selectedThrottle, selectedSteer);
+          const gx = activePlayer.x + next.vx;
+          const gy = activePlayer.y + next.vy;
+          const fromPx = (activePlayer.x + 0.5) * cw;
+          const fromPy = (activePlayer.y + 0.5) * ch;
+          const toPx = (gx + 0.5) * cw;
+          const toPy = (gy + 0.5) * ch;
 
-            if (r > 0 && !track.road[r - 1][c]) ctx.fillRect(x, y, cw, curbW);
-            if (r < ROWS - 1 && !track.road[r + 1][c]) ctx.fillRect(x, y + ch - curbW, cw, curbW);
-            if (c > 0 && !track.road[r][c - 1]) ctx.fillRect(x, y, curbW, ch);
-            if (c < COLS - 1 && !track.road[r][c + 1]) ctx.fillRect(x + cw - curbW, y, curbW, ch);
+          const inBounds = isInBounds(gx, gy);
+          const blocked = inBounds && getOccupyingCar(gx, gy, activePlayer.id);
+          const onRoad = inBounds && isOnRoad(gx, gy);
+
+          let previewColor = '#38bdf8'; // On road & clear
+          if (!inBounds || blocked) {
+            previewColor = '#ef4444';   // Crash or occupied
+          } else if (!onRoad) {
+            previewColor = '#f59e0b';   // Off-track grass warning
           }
+
+          // Dotted line from current car to preview position
+          ctx.save();
+          ctx.strokeStyle = previewColor;
+          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(fromPx, fromPy);
+          ctx.lineTo(toPx, toPy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Ghost car at destination (if within canvas bounds)
+          if (inBounds) {
+            const h = trackHeadingAt(gx, gy, activePlayer.fx, activePlayer.fy);
+            const gAngle = Math.atan2(h.fy, h.fx);
+            const gLen = Math.min(cw, ch) * 0.72;
+            const gWid = Math.min(cw, ch) * 0.46;
+
+            ctx.translate(toPx, toPy);
+            ctx.rotate(gAngle);
+
+            ctx.globalAlpha = 0.4;
+            ctx.fillStyle = previewColor;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.roundRect(-gLen / 2, -gWid / 2, gLen, gWid, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            // Ghost windshield / front nose arrow
+            ctx.globalAlpha = 0.75;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(gLen * 0.34, 0);
+            ctx.lineTo(gLen * 0.04, -gWid * 0.28);
+            ctx.lineTo(gLen * 0.04, gWid * 0.28);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
         }
 
-        // 4. Dashed centerline spline
-        ctx.save();
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([4, 6]);
-        ctx.beginPath();
-        track.centerline.forEach((pt, idx) => {
-          const px = (pt.x + 0.5) * cw;
-          const py = (pt.y + 0.5) * ch;
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.closePath();
-        ctx.stroke();
-        ctx.restore();
-        // 5. Checkered Start / Finish Line at 12 o'clock ONLY
-        const sfX = track.startX * cw;
-        for (let r = 0; r < ROWS; r++) {
-          if (Math.abs(r - track.startY) > track.halfWidth + 1.5) continue;
-          if (!track.road[r][track.startX]) continue;
-          const y = r * ch;
-          const half = ch / 2;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(sfX, y, cw * 0.18, half);
-          ctx.fillStyle = '#020617';
-          ctx.fillRect(sfX, y + half, cw * 0.18, half);
-          ctx.fillStyle = '#020617';
-          ctx.fillRect(sfX + cw * 0.18, y, cw * 0.18, half);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(sfX + cw * 0.18, y + half, cw * 0.18, half);
-        }
-
-        // 6. Coordinate ticks every 5 squares
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
-        ctx.font = `700 ${Math.max(9, Math.min(11, cw * 0.48))}px "JetBrains Mono", monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        for (let c = 5; c < COLS; c += 5) {
-          ctx.fillText(String(c), (c + 0.5) * cw, 3);
-        }
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        for (let r = 5; r < ROWS; r += 5) {
-          ctx.fillText(String(r), 4, (r + 0.5) * ch);
-        }
-
-        // 7. Momentum trails
+        // 9. Draw cars (oriented along facing vector)
         cars.forEach(car => {
           if (car.trail.length < 2) return;
           ctx.save();
@@ -1559,6 +1559,15 @@
         btn.addEventListener('click', () => {
           selectedThrottle = parseInt(btn.dataset.val, 10);
           syncButtonStyles();
+          draw(1);
+        });
+      });
+
+      document.querySelectorAll('.steer-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedSteer = parseInt(btn.dataset.val, 10);
+          syncButtonStyles();
+          draw(1);
         });
       });
 
