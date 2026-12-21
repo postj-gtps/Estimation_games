@@ -772,55 +772,6 @@
         car.status = 'OK';
         return `${car.name} recovered to (${car.x}, ${car.y}) • Velocity reset to (0, 0).`;
       }
-        ];
-
-        for (let i = 0; i < aiCount; i++) {
-          const ai = AI_ROSTER[i];
-          const slot = gridSlots[i + 1];
-          list.push({
-            id: ai.id,
-            name: ai.name,
-            short: ai.short,
-            color: ai.color,
-            stroke: ai.stroke,
-            isPlayer: false,
-            skill: ai.skill,
-            x: slot.x,
-            y: slot.y,
-            vx: 0,
-            vy: 0,
-            fx: 1,
-            fy: 0,
-            speed: 0,
-            trail: [{ x: slot.x, y: slot.y }],
-            lap: 1,
-            nextWaypoint: 1,
-            totalProgress: 0,
-            skipNextTurn: false,
-            status: 'OK',
-            finishedTurn: null
-          });
-        }
-
-        return list;
-      }
-
-      function isInBounds(x, y) {
-        return x >= 0 && x < COLS && y >= 0 && y < ROWS;
-      }
-
-      function isOnRoad(x, y) {
-        return isInBounds(x, y) && track.road[y][x];
-      }
-
-      function getOccupyingCar(x, y, excludeId) {
-        return cars.find(c =>
-          c.id !== excludeId &&
-          c.status !== 'CRASHED' &&
-          c.x === x &&
-          c.y === y
-        ) || null;
-      }
 
       // Snap any non-zero vector to closest 8-way unit direction
       function snapToCompass(dx, dy) {
