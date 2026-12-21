@@ -96,6 +96,13 @@
     .shake-hit {
       animation: shake 0.35s ease;
     }
+    /* Active turn badge pulse */
+    .turn-pill-active {
+      border-color: #38bdf8 !important;
+      background: rgba(14, 165, 233, 0.2) !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    }
   </style>
 </head>
 <body class="p-2.5 sm:p-3.5">
@@ -150,10 +157,19 @@
 
     <!-- Track Canvas Area -->
     <section id="canvasSection" class="lg:col-span-9 bg-slate-900/90 border border-slate-700/80 rounded-2xl p-2 shadow-2xl relative">
+      <!-- Turn Order Banner (Sequential Turn-Based) -->
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-1.5">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">Turn Order</span>
+          <div id="turnOrderBar" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <span id="activeTurnText" class="font-mono-tech text-[11px] font-bold text-sky-300">Your Turn (Blue)</span>
+      </div>
+
       <div id="canvasWrapper" class="relative w-full aspect-[40/24] bg-slate-950 rounded-xl overflow-hidden">
         <canvas id="raceCanvas"></canvas>
 
-        <!-- Red flash overlay for off-track feedback -->
+        <!-- Red flash overlay for off-track / blocked feedback -->
         <div id="flashOverlay" class="pointer-events-none absolute inset-0 bg-red-500/30 opacity-0 transition-opacity duration-200 z-10"></div>
 
         <!-- Race End / Crash Modal -->
@@ -230,7 +246,12 @@
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
         <div id="skipNotice" class="hidden mb-2.5 bg-amber-500/20 border border-amber-400/70 text-amber-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
           ⚠️ OFF TRACK — SKIP TURN<br>
-          <span class="font-normal opacity-90">AI cars advance while you recover.</span>
+          <span class="font-normal opacity-90">Your next turn is skipped while you recover.</span>
+        </div>
+
+        <div id="blockedNotice" class="hidden mb-2.5 bg-red-500/20 border border-red-400/80 text-red-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
+          🚫 BLOCKED!<br>
+          <span id="blockedMsg" class="font-normal opacity-95">That space is occupied. Redo your move!</span>
         </div>
 
         <!-- Throttle -->
@@ -299,7 +320,9 @@
         <li><strong>Predict Without Hints:</strong> Target squares are intentionally hidden. Count grid spaces using your <span class="font-mono-tech text-sky-300">Speed</span>, <span class="font-mono-tech text-sky-300">Velocity (vx, vy)</span>, and <span class="font-mono-tech text-amber-300">Facing</span> direction!</li>
         <li><strong>Additive Throttle:</strong> <em>Accelerate (+1)</em> increases forward speed, <em>Coast (0)</em> keeps momentum, and <em>Brake (-1)</em> slows forward speed (clamped at 0 — no reversing).</li>
         <li><strong>Self-Centering Steering:</strong> <em>Left / Right</em> turns relative to your car's current heading <strong>for that turn only</strong>. After every move, steering automatically resets to <em>0 (Straight)</em> so your wheels re-center!</li>
-        <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass skips your next turn while AI cars advance.</li>
+        <li><strong>Sequential Turns:</strong> Cars move one at a time in order: <em>You (Blue) &rarr; AI Red &rarr; AI Amber</em>.</li>
+        <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. If your chosen move lands on another car, it is disallowed so you can adjust Throttle/Steering and redo your move.</li>
+        <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass skips your next turn.</li>
         <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over).</li>
       </ul>
       <button id="gotItRulesBtn" type="button" class="commit-btn w-full mt-5 py-2.5 rounded-xl font-bold text-white text-sm">
@@ -510,6 +533,8 @@
       let track = buildTrack(currentTrackKey);
 
       let turnNumber = 1;
+      let activeCarIdx = 0; // Sequential turn index: 0 = Player, 1 = AI Red, 2 = AI Amber
+      let aiTurnTimeout = null;
       let gameOver = false;
       let isAnimating = false;
       let selectedThrottle = 1; // Accelerate
@@ -635,6 +660,16 @@
         return track.road[y][x];
       }
 
+      // Check if another active (non-crashed, non-finished) car occupies (x, y)
+      function getOccupyingCar(x, y, movingCar) {
+        for (const other of cars) {
+          if (other === movingCar) continue;
+          if (other.status === 'CRASHED' || other.status === 'FINISHED') continue;
+          if (other.x === x && other.y === y) return other;
+        }
+        return null;
+      }
+
       // Advance ordered waypoints & detect lap completion
       function updateWaypoints(car) {
         const wps = track.waypoints;
@@ -675,13 +710,18 @@
         const nextTarget = wps[lookAheadIdx];
 
         let bestScore = -Infinity;
-        let bestMove = { throttle: 0, steer: 0 };
+        let bestMove = null;
 
         for (const throttle of [-1, 0, 1]) {
           for (const steer of [-1, 0, 1]) {
             const { vx, vy, speed } = computeNewVelocity(car, throttle, steer);
             const nx = car.x + vx;
             const ny = car.y + vy;
+
+            // Strict no-overlap rule: AI cannot move into a cell occupied by another active car
+            if (getOccupyingCar(nx, ny, car)) {
+              continue;
+            }
 
             let score = 0;
             if (!isInsideGrid(nx, ny)) {
@@ -720,115 +760,79 @@
             }
           }
         }
-        return bestMove;
+        // Fallback if completely boxed in: hold position
+        return bestMove || { throttle: -Math.max(0, car.speed), steer: 0, blockedFallback: true };
       }
 
+      // ============================================================
+      // EFFECTS (Off-Track / Blocked Shake/Flash & Win Confetti)
       // ============================================================
       // EFFECTS (Off-Track Shake/Flash & Win Confetti)
       // ============================================================
-      function triggerOffTrackFX() {
-        canvasSection.classList.remove('shake-hit');
-        void canvasSection.offsetWidth; // restart animation
-        canvasSection.classList.add('shake-hit');
-        flashOverlay.style.opacity = '1';
-        setTimeout(() => { flashOverlay.style.opacity = '0'; }, 220);
-      }
-
-      function spawnConfetti() {
-        confetti = [];
-        const palette = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#38bdf8', '#fde047'];
-        for (let i = 0; i < 120; i++) {
-          confetti.push({
-            x: Math.random() * wrapper.clientWidth,
-            y: -20 - Math.random() * 140,
-            vx: (Math.random() - 0.5) * 3.5,
-            vy: 2 + Math.random() * 3.5,
-            size: 5 + Math.random() * 5,
-            color: palette[i % palette.length],
-            rot: Math.random() * Math.PI * 2,
-            vr: (Math.random() - 0.5) * 0.2
-          });
-        }
-        confettiActive = true;
-        requestAnimationFrame(confettiLoop);
-      }
-
-      function confettiLoop() {
-        if (!confettiActive) return;
-        draw(1);
-        const w = wrapper.clientWidth;
-        const h = wrapper.clientHeight;
-        let alive = 0;
-        for (const p of confetti) {
-          p.x += p.vx;
-          p.y += p.vy;
-          p.rot += p.vr;
-          if (p.y < h + 20) alive++;
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot);
-          ctx.fillStyle = p.color;
-          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-          ctx.restore();
-        }
-        if (alive > 0 && gameOver) {
-          requestAnimationFrame(confettiLoop);
-        } else {
-          confettiActive = false;
-        }
-      }
-
+      // SEQUENTIAL TURN EXECUTION (One Car at a Time)
       // ============================================================
-      // TURN EXECUTION
-      // ============================================================
-      function commitTurn() {
-        if (gameOver || isAnimating) return;
+      function clearAiTimer() {
+        if (aiTurnTimeout) {
+          clearTimeout(aiTurnTimeout);
+          aiTurnTimeout = null;
+        }
+      }
 
-        const transitions = [];
-        const logs = [];
+      function hideBlockedNotice() {
+        document.getElementById('blockedNotice').classList.add('hidden');
+      }
 
-        for (const car of cars) {
-          if (car.status === 'CRASHED' || car.status === 'FINISHED') continue;
+      function showBlockedNotice(occupantName) {
+        const notice = document.getElementById('blockedNotice');
+        document.getElementById('blockedMsg').textContent =
+          `That space is occupied by ${occupantName}. Redo your move!`;
+        notice.classList.remove('hidden');
+      }
 
-          if (car.skipNextTurn) {
-            car.skipNextTurn = false;
-            car.status = 'OK';
-            logs.push(`${car.name} skipped turn.`);
-            continue;
+      function executeSingleCarMove(car, move) {
+        const { vx, vy, speed } = computeNewVelocity(car, move.throttle, move.steer);
+        let newX = car.x + vx;
+        let newY = car.y + vy;
+        let newHeading = headingFromVelocity(vx, vy, car.fx, car.fy);
+
+        // Player collision check: disallow move and let player redo
+        if (car.isPlayer) {
+          const occupant = getOccupyingCar(newX, newY, car);
+          if (occupant) {
+            triggerOffTrackFX();
+            showBlockedNotice(occupant.name);
+            document.getElementById('turnLog').textContent =
+              `Blocked! (${newX}, ${newY}) is occupied by ${occupant.name}. Adjust & retry.`;
+            return;
           }
-
-          const move = car.isPlayer
-            ? { throttle: selectedThrottle, steer: selectedSteer }
-            : chooseAIMove(car);
-
-          const { vx, vy, speed } = computeNewVelocity(car, move.throttle, move.steer);
-          const newX = car.x + vx;
-          const newY = car.y + vy;
-          const newHeading = headingFromVelocity(vx, vy, car.fx, car.fy);
-
-          transitions.push({
-            car,
-            fromX: car.x,
-            fromY: car.y,
-            toX: newX,
-            toY: newY,
-            newVx: vx,
-            newVy: vy,
-            newSpeed: speed,
-            newFx: newHeading.fx,
-            newFy: newHeading.fy
-          });
+          hideBlockedNotice();
+        } else if (move.blockedFallback) {
+          // AI boxed in completely: stay put safely
+          newX = car.x;
+          newY = car.y;
+          newHeading = { fx: car.fx, fy: car.fy };
         }
 
-        if (transitions.length === 0) return;
+        const transition = {
+          car,
+          fromX: car.x,
+          fromY: car.y,
+          toX: newX,
+          toY: newY,
+          newVx: move.blockedFallback ? 0 : vx,
+          newVy: move.blockedFallback ? 0 : vy,
+          newSpeed: move.blockedFallback ? 0 : speed,
+          newFx: newHeading.fx,
+          newFy: newHeading.fy
+        };
 
         isAnimating = true;
         document.getElementById('commitBtn').disabled = true;
 
         animState = {
-          transitions,
+          transitions: [transition],
           startTime: performance.now(),
-          duration: 380
+          duration: 360
         };
 
         const step = (now) => {
@@ -839,51 +843,118 @@
           if (t < 1) {
             requestAnimationFrame(step);
           } else {
-            let playerWentOff = false;
-            for (const tr of transitions) {
-              const c = tr.car;
-              c.vx = tr.newVx;
-              c.vy = tr.newVy;
-              c.speed = tr.newSpeed;
-              c.fx = tr.newFx;
-              c.fy = tr.newFy;
-              c.x = tr.toX;
-              c.y = tr.toY;
-              c.trail.push({ x: c.x, y: c.y });
+            let logMsg = '';
+            let wentOff = false;
+            const c = transition.car;
 
-              if (!isInsideGrid(c.x, c.y)) {
-                c.status = 'CRASHED';
-                logs.push(`${c.name} CRASHED off grid!`);
+            c.vx = transition.newVx;
+            c.vy = transition.newVy;
+            c.speed = transition.newSpeed;
+            c.fx = transition.newFx;
+            c.fy = transition.newFy;
+            c.x = transition.toX;
+            c.y = transition.toY;
+            c.trail.push({ x: c.x, y: c.y });
+
+            if (!isInsideGrid(c.x, c.y)) {
+              c.status = 'CRASHED';
+              logMsg = `${c.name} CRASHED off grid!`;
+            } else {
+              updateWaypoints(c);
+              if (c.status !== 'FINISHED' && !isOnRoad(c.x, c.y)) {
+                c.skipNextTurn = true;
+                c.status = 'SKIP';
+                logMsg = `${c.name} OFF TRACK — next turn skipped!`;
+                wentOff = true;
+              } else if (c.status === 'FINISHED') {
+                logMsg = `${c.name} crossed the finish line!`;
               } else {
-                updateWaypoints(c);
-                if (c.status !== 'FINISHED' && !isOnRoad(c.x, c.y)) {
-                  c.skipNextTurn = true;
-                  c.status = 'SKIP';
-                  logs.push(`${c.name} OFF TRACK (skip turn)!`);
-                  if (c.isPlayer) playerWentOff = true;
-                }
+                logMsg = `${c.name} moved to (${c.x}, ${c.y}) • Speed ${c.speed}.`;
               }
             }
 
             animState = null;
             isAnimating = false;
-            turnNumber++;
 
-            // Reset steering back to 0 (Straight) after every turn (self-centering wheels)
-            selectedSteer = 0;
-            document.querySelectorAll('.steer-btn').forEach(b => {
-              b.classList.toggle('btn-steer-active', parseInt(b.dataset.val, 10) === 0);
-            });
+            // Reset steering back to 0 (Straight) after the player's turn (self-centering wheels)
+            if (c.isPlayer) {
+              selectedSteer = 0;
+              document.querySelectorAll('.steer-btn').forEach(b => {
+                b.classList.toggle('btn-steer-active', parseInt(b.dataset.val, 10) === 0);
+              });
+            }
 
-            if (playerWentOff) triggerOffTrackFX();
+            if (wentOff) triggerOffTrackFX();
 
             checkEndState();
-            updateUI(logs.join(' • '));
+            if (!gameOver) {
+              advanceToNextCar(logMsg);
+            } else {
+              updateUI(logMsg);
+            }
             draw(1);
           }
         };
 
         requestAnimationFrame(step);
+      }
+
+      function advanceToNextCar(lastLog = '') {
+        if (gameOver) return;
+
+        let attempts = 0;
+        do {
+          activeCarIdx = (activeCarIdx + 1) % cars.length;
+          if (activeCarIdx === 0) turnNumber++;
+          attempts++;
+        } while (
+          (cars[activeCarIdx].status === 'CRASHED' || cars[activeCarIdx].status === 'FINISHED') &&
+          attempts <= cars.length
+        );
+
+        const activeCar = cars[activeCarIdx];
+        updateUI(lastLog);
+
+        if (!activeCar.isPlayer) {
+          scheduleAiTurn(activeCar);
+        }
+      }
+
+      function scheduleAiTurn(aiCar) {
+        clearAiTimer();
+        aiTurnTimeout = setTimeout(() => {
+          if (gameOver || isAnimating) return;
+
+          if (aiCar.skipNextTurn) {
+            aiCar.skipNextTurn = false;
+            aiCar.status = 'OK';
+            advanceToNextCar(`${aiCar.name}: Skipped turn — off track.`);
+            return;
+          }
+
+          const move = chooseAIMove(aiCar);
+          executeSingleCarMove(aiCar, move);
+        }, 460);
+      }
+
+      function commitTurn() {
+        if (gameOver || isAnimating) return;
+        const activeCar = cars[activeCarIdx];
+        if (!activeCar || !activeCar.isPlayer) return;
+
+        hideBlockedNotice();
+
+        if (activeCar.skipNextTurn) {
+          activeCar.skipNextTurn = false;
+          activeCar.status = 'OK';
+          advanceToNextCar('You (Blue): Skipped turn — off track.');
+          return;
+        }
+
+        executeSingleCarMove(activeCar, {
+          throttle: selectedThrottle,
+          steer: selectedSteer
+        });
       }
 
       function checkEndState() {
@@ -1132,8 +1203,24 @@
       // ============================================================
       function updateUI(logMsg = '') {
         const player = cars.find(c => c.isPlayer);
+        const activeCar = cars[activeCarIdx] || player;
         document.getElementById('turnBadge').textContent = `Turn ${turnNumber}`;
         document.getElementById('lapBadge').textContent = `Lap ${Math.min(player.lap, totalLaps)}/${totalLaps}`;
+
+        // Update Sequential Turn Order bar
+        document.getElementById('turnOrderBar').innerHTML = cars.map((c, idx) => {
+          const isActive = !gameOver && idx === activeCarIdx && c.status !== 'CRASHED' && c.status !== 'FINISHED';
+          const shortName = c.isPlayer ? 'You' : c.name.replace('AI ', '');
+          return `
+            <span class="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border border-slate-700 bg-slate-900 text-slate-400 transition ${isActive ? 'turn-pill-active' : ''}">
+              <span class="w-2 h-2 rounded-full" style="background:${c.color}"></span>
+              ${shortName}
+            </span>
+          `;
+        }).join('');
+        document.getElementById('activeTurnText').textContent = gameOver
+          ? 'Race Complete'
+          : (activeCar.isPlayer ? 'Your Turn (Blue)' : `${activeCar.name}'s Turn...`);
 
         const sorted = [...cars].sort((a, b) => b.progressScore - a.progressScore);
         document.getElementById('standingsList').innerHTML = sorted.map((c, idx) => {
@@ -1166,14 +1253,16 @@
 
         const skipNotice = document.getElementById('skipNotice');
         const commitBtn = document.getElementById('commitBtn');
-        if (player.skipNextTurn && !gameOver) {
+        const isPlayerTurn = !gameOver && activeCar.isPlayer;
+
+        if (isPlayerTurn && player.skipNextTurn) {
           skipNotice.classList.remove('hidden');
-          commitBtn.textContent = 'Next Turn (Skip)';
+          commitBtn.textContent = 'Skip Turn (Off Track)';
         } else {
           skipNotice.classList.add('hidden');
-          commitBtn.textContent = 'Commit Move';
+          commitBtn.textContent = isPlayerTurn ? 'Commit Move' : `${activeCar.name}'s Turn...`;
         }
-        commitBtn.disabled = gameOver || isAnimating;
+        commitBtn.disabled = gameOver || isAnimating || !isPlayerTurn;
 
         if (logMsg) {
           document.getElementById('turnLog').textContent = logMsg;
@@ -1181,6 +1270,7 @@
       }
 
       function resetRace() {
+        clearAiTimer();
         confettiActive = false;
         confetti = [];
         currentTrackKey = document.getElementById('trackSelect').value;
@@ -1188,15 +1278,17 @@
         track = buildTrack(currentTrackKey);
         cars = createCars();
         turnNumber = 1;
+        activeCarIdx = 0;
         gameOver = false;
         isAnimating = false;
         animState = null;
         selectedSteer = 0;
+        hideBlockedNotice();
         document.querySelectorAll('.steer-btn').forEach(b => {
           b.classList.toggle('btn-steer-active', parseInt(b.dataset.val, 10) === 0);
         });
         document.getElementById('overlayModal').classList.add('hidden');
-        updateUI(`Track: ${track.name} • Predict your vector & press Commit Move!`);
+        updateUI(`Track: ${track.name} • Sequential turns: You → AI Red → AI Amber`);
         draw(1);
       }
 
