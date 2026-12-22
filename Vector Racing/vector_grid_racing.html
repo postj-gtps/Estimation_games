@@ -141,6 +141,10 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
+      <span id="roomBadge" class="hidden font-mono-tech text-xs font-bold bg-cyan-950/80 border border-cyan-400/60 text-cyan-300 px-2.5 py-1.5 rounded-xl">
+        ROOM: ----
+      </span>
+
       <button id="menuBtn" type="button"
         class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 transition">
         Menu
@@ -163,13 +167,22 @@
 
     <!-- Track Canvas Area -->
     <section id="canvasSection" class="lg:col-span-9 bg-slate-900/90 border border-slate-700/80 rounded-2xl p-2 shadow-2xl relative">
-      <!-- Turn Order Banner (Sequential Turn-Based) -->
+      <!-- Turn Order / Online Submissions Banner -->
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-1.5">
         <div class="flex items-center gap-2">
-          <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">Turn Order</span>
+          <span id="turnBannerLabel" class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">Turn Order</span>
           <div id="turnOrderBar" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
-        <span id="activeTurnText" class="font-mono-tech text-[11px] font-bold text-sky-300">Your Turn (Blue)</span>
+        <div class="flex items-center gap-2">
+          <span id="roundTimerBadge" class="hidden font-mono-tech text-[11px] font-bold bg-slate-800 border border-slate-600 text-amber-300 px-2 py-0.5 rounded-lg">
+            30s
+          </span>
+          <button id="hostOverrideBtn" type="button"
+            class="hidden bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[10px] sm:text-[11px] uppercase tracking-wide px-2.5 py-1 rounded-lg shadow transition">
+            Override &amp; Run Round
+          </button>
+          <span id="activeTurnText" class="font-mono-tech text-[11px] font-bold text-sky-300">Your Turn (Blue)</span>
+        </div>
       </div>
 
       <div id="canvasWrapper" class="relative w-full aspect-[40/24] bg-slate-950 rounded-xl overflow-hidden">
@@ -250,7 +263,7 @@
         </div>
       </div>
 
-      <!-- On-Screen Inputs (No Grid Clicking) -->
+      <!-- On-Screen 2-AP Inputs (No Grid Clicking) -->
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
         <div id="skipNotice" class="hidden mb-2.5 bg-amber-500/20 border border-amber-400/70 text-amber-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
           ⚠️ OFF TRACK — SKIP TURN<br>
@@ -274,16 +287,20 @@
               </button>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-1.5 font-mono-tech text-[11px]">
-            <div id="apSlot0" class="text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500">AP 1: Empty</div>
-            <div id="apSlot1" class="text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500">AP 2: Empty</div>
+          <div class="grid grid-cols-2 gap-1.5 font-mono-tech text-[10px] mb-1.5">
+            <div id="apSlot0" class="text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500">
+              AP 1: Empty
+            </div>
+            <div id="apSlot1" class="text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500">
+              AP 2: Empty
+            </div>
           </div>
-          <div id="apNetReadout" class="mt-1.5 text-center font-mono-tech text-[10px] text-slate-400">
+          <div id="apNetReadout" class="font-mono-tech text-[10px] text-center text-amber-300">
             Net: ΔSpeed 0 &bull; ΔSteer 0
           </div>
         </div>
 
-        <!-- Throttle Actions (spend 1 AP per click; click twice for Double!) -->
+        <!-- Throttle Options (Spend 1 AP each, click twice for Double) -->
         <div class="mb-2.5">
           <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">1. Throttle (1 AP each)</div>
           <div class="grid grid-cols-3 gap-1.5">
@@ -302,11 +319,11 @@
           </div>
         </div>
 
-        <!-- Car-Relative Steering Actions (spend 1 AP per click; click twice for Double!) -->
+        <!-- Car-Relative Steering Options (Spend 1 AP each, click twice for Double) -->
         <div class="mb-3">
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Steering (1 AP each)</span>
-            <span class="text-[9px] font-mono-tech text-amber-300/90 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">Auto-centers to 0</span>
+            <span class="text-[9px] font-mono-tech text-amber-300/90 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">Click 2&times; = Double</span>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
             <button type="button" data-action="left" data-val="-1"
@@ -327,7 +344,7 @@
         <!-- Commit Move Button -->
         <button id="commitBtn" type="button"
           class="commit-btn w-full py-3 rounded-xl font-extrabold text-white text-sm tracking-wide uppercase">
-          Spend 2 AP
+          Spend 2 More AP
         </button>
 
         <div id="turnLog" class="mt-2 text-[11px] text-slate-400 text-center min-h-[16px]">
@@ -349,11 +366,23 @@
         </div>
         <div>
           <h2 class="text-xl font-extrabold tracking-tight text-white leading-tight">Vector Grid Racing</h2>
-          <p class="text-xs text-slate-400">40&times;24 Road Courses &bull; Setup Your Race</p>
+          <p class="text-xs text-slate-400">40&times;24 Road Courses &bull; Solo or 10P Online</p>
         </div>
       </div>
 
-      <div class="space-y-4">
+      <!-- Mode Tabs -->
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-950/80 border border-slate-700 rounded-xl p-1 mb-4">
+        <button id="tabSoloBtn" type="button"
+          class="py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide bg-sky-600 text-white transition">
+          Solo vs AI
+        </button>
+        <button id="tabOnlineBtn" type="button"
+          class="py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide text-slate-400 hover:text-white transition">
+          Online (Up to 10P)
+        </button>
+      </div>
+
+      <div id="soloMenuPanel" class="space-y-4">
         <!-- Track Choice -->
         <div>
           <label for="trackSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -410,13 +439,77 @@
             <option value="normal" selected>Normal (13 Moves incl. Double AP)</option>
           </select>
         </div>
+
+        <div class="mt-4 flex flex-col gap-2">
+          <button id="startRaceBtn" type="button"
+            class="commit-btn w-full py-3 rounded-xl font-extrabold text-white text-sm tracking-wide uppercase">
+            Start Race
+          </button>
+        </div>
       </div>
 
-      <div class="mt-6 flex flex-col gap-2">
-        <button id="startRaceBtn" type="button"
-          class="commit-btn w-full py-3 rounded-xl font-extrabold text-white text-sm tracking-wide uppercase">
-          Start Race
-        </button>
+      <!-- Online Multiplayer Panel (Firebase Realtime Database) -->
+      <div id="onlineMenuPanel" class="hidden space-y-3">
+        <div>
+          <label for="playerNameInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+            Your Name
+          </label>
+          <input id="playerNameInput" type="text" maxlength="12" placeholder="Racer"
+            class="w-full bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+        </div>
+
+        <div id="onlineEntryActions" class="space-y-2.5">
+          <button id="createRoomBtn" type="button"
+            class="commit-btn w-full py-2.5 rounded-xl font-extrabold text-white text-xs tracking-wide uppercase">
+            Create Room (Host)
+          </button>
+
+          <div class="flex items-center gap-2 text-[10px] text-slate-500 uppercase tracking-wider">
+            <div class="h-px flex-1 bg-slate-700"></div>
+            <span>or join</span>
+            <div class="h-px flex-1 bg-slate-700"></div>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="joinRoomCodeInput" type="text" maxlength="4" placeholder="CODE"
+              class="font-mono-tech uppercase text-center tracking-[0.25em] flex-1 bg-slate-800 border border-slate-600 text-cyan-300 text-sm font-bold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-400" />
+            <button id="joinRoomBtn" type="button"
+              class="bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 text-white font-extrabold text-xs uppercase px-4 rounded-xl transition">
+              Join
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Lobby View -->
+        <div id="onlineLobbyBox" class="hidden bg-slate-950/80 border border-slate-700 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Room Code</span>
+            <span id="lobbyRoomCodeDisplay" class="font-mono-tech text-lg font-extrabold tracking-[0.25em] text-cyan-300">----</span>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+              <span>Players</span>
+              <span id="lobbyPlayerCount" class="font-mono-tech font-bold text-slate-200">0 / 10</span>
+            </div>
+            <div id="lobbyPlayersList" class="max-h-36 overflow-y-auto space-y-1 text-xs"></div>
+          </div>
+          <button id="hostStartOnlineBtn" type="button"
+            class="hidden commit-btn w-full py-2.5 rounded-xl font-extrabold text-white text-xs tracking-wide uppercase">
+            Start Online Race
+          </button>
+          <div id="guestWaitingMsg" class="hidden text-center text-[11px] text-cyan-300 font-semibold">
+            Waiting for Host to start the race...
+          </div>
+          <button id="leaveLobbyBtn" type="button"
+            class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-xs font-bold rounded-xl py-1.5 transition">
+            Leave Room
+          </button>
+        </div>
+
+        <div id="onlineStatusMsg" class="text-[11px] text-center text-amber-300 min-h-[16px]"></div>
+      </div>
+
+      <div class="mt-3">
         <button id="menuRulesBtn" type="button"
           class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold rounded-xl py-2.5 transition">
           How to Play / Rules
@@ -437,8 +530,8 @@
         <li><strong>Live Move Preview:</strong> As you spend AP, a dotted line and translucent ghost car show where your car will land and which direction it will face. Cyan means on-track, amber means off-track, and red means blocked or out of bounds.</li>
         <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road.</li>
         <li><strong>AI Difficulty:</strong> <em>Easy AI</em> is limited to the 9 standard moves (no double AP). <em>Normal AI</em> can use all 13 moves including double throttle and double steering.</li>
-        <li><strong>Sequential Turns:</strong> Cars move one at a time in F1 grid order, starting with <em>You (Blue)</em> on Pole Position (P1).</li>
-        <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. If your chosen move lands on another car, it is disallowed so you can click Clear and redo your move.</li>
+        <li><strong>Online Multiplayer (Up to 10P):</strong> Simultaneous round submission with a 30-second clock. At 20 seconds, the Host can override unsubmitted players (they coast straight). At 30 seconds, the round auto-resolves.</li>
+        <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. In Solo mode, blocked moves let you click Clear and redo. Online, the leading car keeps the square and the second stays put.</li>
         <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass costs <strong>2 turns</strong>. After the second skipped turn, your car is moved to the nearest open road square at <strong>velocity (0, 0)</strong>.</li>
         <li><strong>Equal-Turns Finish &amp; Tie-Breaker:</strong> When a car crosses the finish line, the current round continues until all players have had an equal number of turns (skipped turns still count). If multiple cars finish on that round, the car farthest past the line on the x-axis wins (equal x = tie).</li>
         <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over) unless you crossed the finish line on that move.</li>
@@ -477,6 +570,118 @@
         { id: 'ai-purple',  name: 'AI Purple',  short: 'Purple',  color: '#a855f7', stroke: '#e9d5ff', skill: 0.82 },
         { id: 'ai-pink',    name: 'AI Pink',    short: 'Pink',    color: '#ec4899', stroke: '#fbcfe8', skill: 0.79 }
       ];
+
+      // 10 Distinct Car Colors for Online Multiplayer Grid
+      const ONLINE_PALETTE = [
+        { label: 'Blue',    color: '#3b82f6', stroke: '#bfdbfe' },
+        { label: 'Red',     color: '#ef4444', stroke: '#fca5a5' },
+        { label: 'Amber',   color: '#f59e0b', stroke: '#fde68a' },
+        { label: 'Emerald', color: '#10b981', stroke: '#a7f3d0' },
+        { label: 'Purple',  color: '#a855f7', stroke: '#e9d5ff' },
+        { label: 'Pink',    color: '#ec4899', stroke: '#fbcfe8' },
+        { label: 'Cyan',    color: '#06b6d4', stroke: '#a5f3fc' },
+        { label: 'Lime',    color: '#84cc16', stroke: '#d9f99d' },
+        { label: 'Orange',  color: '#f97316', stroke: '#fed7aa' },
+        { label: 'Slate',   color: '#94a3b8', stroke: '#f1f5f9' }
+      ];
+
+      // ============================================================
+      // FIREBASE REALTIME DATABASE CONFIG (HTTPS Port 443 + SSE)
+      // ============================================================
+      const FIREBASE_DB_URL = 'https://vector-racing-classroom-default-rtdb.firebaseio.com';
+      const FB_NAMESPACE = 'vector_racing_rooms';
+      const ROUND_TIMEOUT_SEC = 30;
+      const HOST_OVERRIDE_SEC = 20;
+
+      const net = {
+        mode: 'solo',         // 'solo' | 'online'
+        roomCode: '',
+        playerId: '',
+        playerName: '',
+        isHost: false,
+        mySlot: -1,
+        eventSource: null,
+        pollInterval: null,
+        timerInterval: null,
+        roomData: null,
+        lastResolvedTurn: 0,
+        submittedTurn: 0,
+        roundStartedAt: 0,
+        resolving: false
+      };
+
+      function generateRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        return code;
+      }
+
+      function generatePlayerId() {
+        return 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      }
+
+      function fbPath(sub = '') {
+        const clean = sub ? `/${sub}` : '';
+        return `${FIREBASE_DB_URL}/${FB_NAMESPACE}/${net.roomCode}${clean}.json`;
+      }
+
+      async function fbGet(sub = '') {
+        const res = await fetch(fbPath(sub));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      }
+
+      async function fbPut(sub, data) {
+        const res = await fetch(fbPath(sub), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      }
+
+      async function fbPatch(sub, data) {
+        const res = await fetch(fbPath(sub), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      }
+
+      function setOnlineStatus(msg, colorClass = 'text-amber-300') {
+        const el = document.getElementById('onlineStatusMsg');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = `text-[11px] text-center min-h-[16px] ${colorClass}`;
+      }
+
+      function stopOnlineStreams() {
+        if (net.eventSource) {
+          try { net.eventSource.close(); } catch (e) {}
+          net.eventSource = null;
+        }
+        if (net.pollInterval) {
+          clearInterval(net.pollInterval);
+          net.pollInterval = null;
+        }
+        if (net.timerInterval) {
+          clearInterval(net.timerInterval);
+          net.timerInterval = null;
+        }
+      }
+
+      function shuffleArray(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
 
       // ============================================================
       // 5 DISTINCT CIRCUIT DEFINITIONS (Clockwise from 12 o'clock)
@@ -575,7 +780,6 @@
         const def = TRACK_DEFS[key];
         const centerline = sampleClosedSpline(def.controlPoints, 16);
 
-        // Rotate centerline so index 0 is closest to the 12 o'clock startPoint
         let bestIdx = 0;
         let bestDist = Infinity;
         for (let i = 0; i < centerline.length; i++) {
@@ -590,7 +794,6 @@
           ...centerline.slice(0, bestIdx)
         ];
 
-        // Rasterize road mask & closest spline index for each cell
         const road = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
         const distField = Array.from({ length: ROWS }, () => Array(COLS).fill(99));
 
@@ -608,18 +811,17 @@
           }
         }
 
-        // Guarantee clean 12 o'clock starting grid around startPoint (fits 6-car F1 staggered grid)
+        // Guarantee clean 12 o'clock starting grid around startPoint (fits 10-car F1 staggered grid)
         const sx = Math.round(def.startPoint.x);
         const sy = Math.round(def.startPoint.y);
         for (let r = sy - 1; r <= sy + 1; r++) {
-          for (let c = sx - 6; c <= sx + 3; c++) {
+          for (let c = sx - 10; c <= sx + 3; c++) {
             if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
               road[r][c] = true;
             }
           }
         }
 
-        // Extract 16 evenly spaced ordered waypoints for AI & checkpoint tracking
         const numWaypoints = 16;
         const waypoints = [];
         for (let w = 0; w < numWaypoints; w++) {
@@ -660,7 +862,7 @@
       let track = buildTrack(currentTrackKey);
 
       let turnNumber = 1;
-      let activeCarIdx = 0; // Sequential turn index: 0 = Player (Pole), 1..N = AI
+      let activeCarIdx = 0;
       let aiTurnTimeout = null;
       let inMainMenu = true;
       let gameOver = false;
@@ -677,7 +879,7 @@
         straight: { label: 'Straight (↑)',  kind: 'steer',    val: 0 },
         right:    { label: 'Right (↱)',     kind: 'steer',    val: 1 }
       };
-      let selectedActions = []; // Array of up to 2 action keys from ACTION_META
+      let selectedActions = [];
       let cars = [];
 
       function getNetActionDelta(actions = selectedActions) {
@@ -699,12 +901,16 @@
         const sx = track.startX;
         const sy = track.startY;
         const gridSlots = [
-          { x: sx,     y: sy - 1 }, // P1 (Pole — Player)
-          { x: sx - 1, y: sy + 1 }, // P2
-          { x: sx - 2, y: sy - 1 }, // P3
-          { x: sx - 3, y: sy + 1 }, // P4
-          { x: sx - 4, y: sy - 1 }, // P5
-          { x: sx - 5, y: sy + 1 }  // P6
+          { x: sx,     y: sy - 1 },
+          { x: sx - 1, y: sy + 1 },
+          { x: sx - 2, y: sy - 1 },
+          { x: sx - 3, y: sy + 1 },
+          { x: sx - 4, y: sy - 1 },
+          { x: sx - 5, y: sy + 1 },
+          { x: sx - 6, y: sy - 1 },
+          { x: sx - 7, y: sy + 1 },
+          { x: sx - 8, y: sy - 1 },
+          { x: sx - 9, y: sy + 1 }
         ];
 
         const list = [
@@ -728,7 +934,7 @@
             totalProgress: 0,
             skipNextTurn: false,
             skipTurnsRemaining: 0,
-            status: 'OK', // OK | SKIP | CRASHED | FINISHED
+            status: 'OK',
             finishedTurn: null,
             finishX: null
           }
@@ -765,6 +971,53 @@
         }
 
         return list;
+      }
+
+      function createOnlineCarsFromMeta(meta, playersObj) {
+        const sx = track.startX;
+        const sy = track.startY;
+        const gridSlots = [
+          { x: sx,     y: sy - 1 }, { x: sx - 1, y: sy + 1 },
+          { x: sx - 2, y: sy - 1 }, { x: sx - 3, y: sy + 1 },
+          { x: sx - 4, y: sy - 1 }, { x: sx - 5, y: sy + 1 },
+          { x: sx - 6, y: sy - 1 }, { x: sx - 7, y: sy + 1 },
+          { x: sx - 8, y: sy - 1 }, { x: sx - 9, y: sy + 1 }
+        ];
+
+        const order = meta.turnOrder || [];
+        return order.map((pid, idx) => {
+          const p = playersObj[pid] || {};
+          const slot = gridSlots[idx] || gridSlots[0];
+          const pal = ONLINE_PALETTE[idx % ONLINE_PALETTE.length];
+          const isMe = pid === net.playerId;
+          if (isMe) net.mySlot = idx;
+          const displayName = p.name || `P${idx + 1}`;
+          return {
+            id: pid,
+            slotIndex: idx,
+            name: isMe ? `${displayName} (You)` : displayName,
+            short: displayName.slice(0, 6),
+            color: p.color || pal.color,
+            stroke: p.stroke || pal.stroke,
+            isPlayer: isMe,
+            x: slot.x,
+            y: slot.y,
+            vx: 0,
+            vy: 0,
+            fx: 1,
+            fy: 0,
+            speed: 0,
+            trail: [{ x: slot.x, y: slot.y }],
+            lap: 1,
+            nextWaypoint: 1,
+            totalProgress: 0,
+            skipNextTurn: false,
+            skipTurnsRemaining: 0,
+            status: 'OK',
+            finishedTurn: null,
+            finishX: null
+          };
+        });
       }
 
       function isInBounds(x, y) {
@@ -835,7 +1088,6 @@
         return `${car.name} recovered to (${car.x}, ${car.y}) • Velocity reset to (0, 0).`;
       }
 
-      // Snap any non-zero vector to closest 8-way unit direction
       function snapToCompass(dx, dy) {
         const len = Math.hypot(dx, dy);
         if (len < 1e-6) return { fx: 1, fy: 0 };
@@ -848,7 +1100,6 @@
         return { fx, fy };
       }
 
-      // Option 1: Track-aligned heading based on nearest centerline tangent
       function trackHeadingAt(x, y, fallbackFx = 1, fallbackFy = 0) {
         const cl = track.centerline;
         if (!cl || cl.length === 0) return { fx: fallbackFx, fy: fallbackFy };
@@ -869,14 +1120,10 @@
         return snapToCompass(dx, dy);
       }
 
-      // Additive forward speed (>= 0) + self-centering car-relative steering
       function computeNewVelocity(car, throttle, steer) {
         const newSpeed = Math.max(0, (car.speed || 0) + throttle);
-
-        // Right-hand perpendicular vector in screen coords (+x East, +y South)
         const rx = -car.fy;
         const ry = car.fx;
-
         const nvx = newSpeed * car.fx + steer * rx;
         const nvy = newSpeed * car.fy + steer * ry;
         return { vx: nvx, vy: nvy, speed: newSpeed };
@@ -896,7 +1143,6 @@
 
         const wpCount = track.waypoints.length;
 
-        // Advance through any waypoints touched along the full movement segment
         let advanced = true;
         while (advanced && car.nextWaypoint !== 0) {
           advanced = false;
@@ -908,7 +1154,6 @@
           }
         }
 
-        // Check finish-line crossing on the SAME move once nextWaypoint === 0
         if (car.nextWaypoint === 0) {
           const crossedX = prevX < track.startX && car.x >= track.startX;
           let yAtLine = car.y;
@@ -932,7 +1177,6 @@
           }
         }
 
-        // Compute continuous progress for standings
         const completed = car.nextWaypoint === 0 ? wpCount - 0.1 : car.nextWaypoint - 1;
         const nextWp = track.waypoints[car.nextWaypoint];
         const nextDist = Math.hypot(car.x - nextWp.x, car.y - nextWp.y);
@@ -941,24 +1185,16 @@
       }
 
       // ============================================================
-      // AI MOVE SELECTION
+      // AI MOVE SELECTION (Easy = 9 moves, Normal = 13 moves)
       // ============================================================
       function chooseAIMove(aiCar) {
-        // Easy AI: 9 standard moves (-1..+1 throttle, -1..+1 steer)
-        const candidates = [];
-        for (const t of [-1, 0, 1]) {
-          for (const s of [-1, 0, 1]) {
-            candidates.push({ t, s });
-          }
-        }
-        // Normal AI: unlocks the 4 double-AP moves (13 moves total)
+        const candidates = [
+          [-1, -1], [-1, 0], [-1, 1],
+          [0, -1],  [0, 0],  [0, 1],
+          [1, -1],  [1, 0],  [1, 1]
+        ];
         if (aiDifficulty === 'normal') {
-          candidates.push(
-            { t: 2,  s: 0  }, // Double Accel
-            { t: -2, s: 0  }, // Double Brake
-            { t: 0,  s: -2 }, // Double Left
-            { t: 0,  s: 2  }  // Double Right
-          );
+          candidates.push([2, 0], [-2, 0], [0, -2], [0, 2]);
         }
 
         const wpCount = track.waypoints.length;
@@ -971,14 +1207,12 @@
         let best = null;
         let bestScore = -Infinity;
 
-        for (const { t, s } of candidates) {
+        for (const [t, s] of candidates) {
           const next = computeNewVelocity(aiCar, t, s);
           const nx = aiCar.x + next.vx;
           const ny = aiCar.y + next.vy;
 
-          // Avoid flying off the map
           if (!isInBounds(nx, ny)) continue;
-          // Disallow occupying same square as another active car
           if (getOccupyingCar(nx, ny, aiCar.id)) continue;
 
           const onRoad = isOnRoad(nx, ny);
@@ -989,23 +1223,19 @@
           if (!onRoad) {
             score -= 18;
           } else {
-            // Favor staying near center of road
             score -= track.distField[ny][nx] * 0.6;
           }
 
-          // Discourage sitting parked at speed 0
           if (next.speed === 0 && s === 0) {
             score -= 10;
           }
 
-          // Slight preference for smooth forward progress at reasonable speed
           if (next.speed >= 1 && next.speed <= 4) {
             score += next.speed * 0.9 * (aiCar.skill || 0.85);
           } else if (next.speed > 4) {
             score -= (next.speed - 4) * 1.5;
           }
 
-          // Tiny deterministic-like jitter for variety between AI rivals
           score += (Math.random() - 0.5) * (1.2 - (aiCar.skill || 0.85)) * 2.5;
 
           if (score > bestScore) {
@@ -1016,7 +1246,6 @@
 
         if (best) return best;
 
-        // Safe fallback: brake straight
         const fallbackNext = computeNewVelocity(aiCar, -1, 0);
         return { throttle: -1, steer: 0, next: fallbackNext };
       }
@@ -1049,7 +1278,7 @@
       }
 
       // ============================================================
-      // TURN ENGINE (Sequential: Player -> AI 1 -> AI 2 -> ...)
+      // TURN ENGINE (Sequential Solo & Simultaneous Online)
       // ============================================================
       function clearAiTimer() {
         if (aiTurnTimeout) {
@@ -1073,7 +1302,6 @@
         });
       }
 
-      // Restore the end-of-race / crash modal renderer
       function showOverlay(icon, title, message, borderClass = 'border-slate-600') {
         const modal = document.getElementById('overlayModal');
         const box = document.getElementById('overlayBox');
@@ -1132,7 +1360,7 @@
         const winner = winners[0];
         if (winner.isPlayer) {
           spawnConfetti();
-          const isSolo = aiCount === 0;
+          const isSolo = net.mode === 'solo' && aiCount === 0;
           showOverlay(
             '🏆',
             isSolo ? 'Course Complete!' : 'Victory!',
@@ -1188,7 +1416,6 @@
           (cars[activeCarIdx].status === 'CRASHED' || cars[activeCarIdx].status === 'FINISHED')
         );
 
-        // Once everyone has taken an equal number of turns after a finisher, end the race
         if (wrapped) {
           if (finalRoundActive) {
             resolveFinalRound();
@@ -1269,7 +1496,6 @@
             return;
           }
 
-          // Commit final state
           try {
             car.x = endX;
             car.y = endY;
@@ -1295,7 +1521,6 @@
 
               updateWaypoints(car, startX, startY);
             } else {
-              // Crossing the finish line while flying out of bounds still counts!
               updateWaypoints(car, startX, startY);
               if (car.status !== 'FINISHED') {
                 car.status = 'CRASHED';
@@ -1336,12 +1561,17 @@
 
       function commitTurn() {
         if (inMainMenu || gameOver || isAnimating) return;
+
+        if (net.mode === 'online') {
+          submitOnlineMove();
+          return;
+        }
+
         const activeCar = cars[activeCarIdx];
         if (!activeCar || !activeCar.isPlayer) return;
 
         document.getElementById('blockedNotice').classList.add('hidden');
 
-        // Off-track skip turn (2-turn recovery penalty)
         if (activeCar.skipNextTurn || activeCar.skipTurnsRemaining > 0 || activeCar.status === 'SKIP') {
           const msg = processOffTrackSkip(activeCar);
           draw(1);
@@ -1350,7 +1580,6 @@
           return;
         }
 
-        // Must spend both AP before committing
         if (selectedActions.length < 2) {
           updateUI(`Spend ${2 - selectedActions.length} more AP before committing!`);
           return;
@@ -1361,7 +1590,6 @@
         const targetX = activeCar.x + next.vx;
         const targetY = activeCar.y + next.vy;
 
-        // Disallow overlapping another active car
         const blocker = getOccupyingCar(targetX, targetY, activeCar.id);
         if (blocker) {
           triggerOffTrackFX();
@@ -1373,7 +1601,6 @@
           return;
         }
 
-        // Reset AP selections for the next turn (auto-centers steering)
         selectedActions = [];
         syncButtonStyles();
 
@@ -1441,20 +1668,26 @@
       }
 
       function updateUI(logMsg = '') {
-        const player = cars[0];
-        const activeCar = cars[activeCarIdx];
+        const isOnline = net.mode === 'online';
+        const player = isOnline ? (cars[net.mySlot] || cars[0]) : cars[0];
+        const activeCar = isOnline ? player : cars[activeCarIdx];
+        if (!player) return;
 
         document.getElementById('lapBadge').textContent = `Lap ${player.lap}/${totalLaps}`;
-        document.getElementById('turnBadge').textContent = `Turn ${turnNumber}`;
+        document.getElementById('turnBadge').textContent = isOnline ? `Round ${turnNumber}` : `Turn ${turnNumber}`;
+        document.getElementById('turnBannerLabel').textContent = isOnline ? 'Submissions' : 'Turn Order';
 
-        // Turn Order Bar
         const turnOrderBar = document.getElementById('turnOrderBar');
+        const roundMoves = (isOnline && net.roomData && net.roomData.moves && net.roomData.moves[turnNumber]) || {};
         turnOrderBar.innerHTML = cars.map((c, idx) => {
-          const isActive = idx === activeCarIdx && !gameOver;
+          const isActive = isOnline
+            ? Boolean(roundMoves[idx])
+            : (idx === activeCarIdx && !gameOver);
+          const check = isOnline && roundMoves[idx] ? ' ✓' : '';
           return `
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-slate-700 bg-slate-900 text-[10px] font-bold text-slate-300 ${isActive ? 'turn-pill-active' : ''}">
               <span class="w-2 h-2 rounded-full inline-block" style="background:${c.color}"></span>
-              ${c.short}
+              ${c.short}${check}
             </span>
           `;
         }).join('');
@@ -1462,6 +1695,13 @@
         const activeTurnText = document.getElementById('activeTurnText');
         if (gameOver) {
           activeTurnText.textContent = 'Race Over';
+        } else if (isOnline) {
+          const locked = net.submittedTurn === turnNumber;
+          if (finalRoundActive) {
+            activeTurnText.textContent = locked ? 'FINAL ROUND • Locked In' : 'FINAL ROUND • Submit 2 AP';
+          } else {
+            activeTurnText.textContent = locked ? 'Locked In — Waiting...' : 'Pick 2 AP Simultaneously';
+          }
         } else if (finalRoundActive && activeCar) {
           activeTurnText.textContent = `FINAL ROUND • ${activeCar.isPlayer ? 'Your Turn' : activeCar.name + "'s Turn..."}`;
         } else if (activeCar && activeCar.isPlayer) {
@@ -1470,7 +1710,6 @@
           activeTurnText.textContent = `${activeCar.name}'s Turn...`;
         }
 
-        // Standings
         const standings = getSortedStandings();
         document.getElementById('standingsList').innerHTML = standings.map((c, i) => {
           let badgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
@@ -1492,15 +1731,16 @@
           `;
         }).join('');
 
-        // Player Readouts
         document.getElementById('readoutPos').textContent = `(${player.x}, ${player.y})`;
         document.getElementById('readoutVel').textContent = `(${player.vx >= 0 ? '+' : ''}${player.vx}, ${player.vy >= 0 ? '+' : ''}${player.vy})`;
         const cInfo = COMPASS_INFO[`${player.fx},${player.fy}`] || { label: 'E', arrow: '→' };
         document.getElementById('readoutHeading').textContent = `${cInfo.arrow} ${cInfo.label} (${player.fx >= 0 ? '+' : ''}${player.fx},${player.fy >= 0 ? '+' : ''}${player.fy})`;
         document.getElementById('readoutSpeed').textContent = `${player.speed} sq/turn`;
 
-        // Skip notice & Commit Button
-        const isPlayerTurn = activeCar && activeCar.isPlayer && !gameOver && !isAnimating;
+        const alreadyLocked = isOnline && net.submittedTurn === turnNumber;
+        const isPlayerTurn = isOnline
+          ? (!gameOver && !isAnimating && !alreadyLocked && player.status !== 'CRASHED' && player.status !== 'FINISHED')
+          : (activeCar && activeCar.isPlayer && !gameOver && !isAnimating);
         const playerSkipping = isPlayerTurn && (player.skipNextTurn || player.skipTurnsRemaining > 0 || player.status === 'SKIP');
 
         document.getElementById('skipNotice').classList.toggle('hidden', !playerSkipping);
@@ -1516,8 +1756,10 @@
         commitBtn.disabled = !isPlayerTurn || (!playerSkipping && !hasFullAP);
         if (gameOver) {
           commitBtn.textContent = 'Race Over';
+        } else if (isOnline && alreadyLocked) {
+          commitBtn.textContent = 'Locked In — Waiting...';
         } else if (!isPlayerTurn && activeCar) {
-          commitBtn.textContent = `${activeCar.name}'s Turn...`;
+          commitBtn.textContent = isOnline ? 'Waiting...' : `${activeCar.name}'s Turn...`;
         } else if (playerSkipping) {
           const left = player.skipTurnsRemaining > 0 ? player.skipTurnsRemaining : 2;
           commitBtn.textContent = `Skip Turn (${left} left)`;
@@ -1525,7 +1767,7 @@
           const need = 2 - selectedActions.length;
           commitBtn.textContent = `Spend ${need} More AP`;
         } else {
-          commitBtn.textContent = 'Commit Move';
+          commitBtn.textContent = isOnline ? 'Lock In Move' : 'Commit Move';
         }
 
         if (logMsg) {
@@ -1674,9 +1916,11 @@
         });
 
         // 7b. Live move preview (dotted path + ghost car) for player's turn
-        const activePlayer = cars[activeCarIdx];
+        const activePlayer = net.mode === 'online' ? cars[net.mySlot] : cars[activeCarIdx];
         const showPreview = !inMainMenu && !gameOver && !isAnimating &&
           activePlayer && activePlayer.isPlayer &&
+          activePlayer.status !== 'CRASHED' && activePlayer.status !== 'FINISHED' &&
+          !(net.mode === 'online' && net.submittedTurn === turnNumber) &&
           !(activePlayer.skipNextTurn || activePlayer.skipTurnsRemaining > 0 || activePlayer.status === 'SKIP');
 
         if (showPreview) {
@@ -1693,11 +1937,11 @@
           const blocked = inBounds && getOccupyingCar(gx, gy, activePlayer.id);
           const onRoad = inBounds && isOnRoad(gx, gy);
 
-          let previewColor = '#38bdf8'; // On road & clear
+          let previewColor = '#38bdf8';
           if (!inBounds || blocked) {
-            previewColor = '#ef4444';   // Crash or occupied
+            previewColor = '#ef4444';
           } else if (!onRoad) {
-            previewColor = '#f59e0b';   // Off-track grass warning
+            previewColor = '#f59e0b';
           }
 
           ctx.save();
@@ -1741,7 +1985,7 @@
           ctx.restore();
         }
 
-        // 8. Draw cars (oriented along facing vector)
+        // 8. Draw cars
         cars.forEach(car => {
           if (car.status === 'CRASHED') return;
           let gx = car.x;
@@ -1762,7 +2006,6 @@
           ctx.translate(px, py);
           ctx.rotate(angle);
 
-          // Highlight ring on active car
           if (!gameOver && cars[activeCarIdx] && cars[activeCarIdx].id === car.id) {
             ctx.strokeStyle = '#38bdf8';
             ctx.lineWidth = 2;
@@ -1771,7 +2014,6 @@
             ctx.stroke();
           }
 
-          // Car body
           ctx.fillStyle = car.color;
           ctx.strokeStyle = car.stroke;
           ctx.lineWidth = 1.6;
@@ -1780,7 +2022,6 @@
           ctx.fill();
           ctx.stroke();
 
-          // Windshield / front nose arrow
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
           ctx.beginPath();
           ctx.moveTo(len * 0.34, 0);
@@ -1791,6 +2032,413 @@
 
           ctx.restore();
         });
+      }
+
+      // ============================================================
+      // ONLINE MULTIPLAYER CONTROLLER (10P SIMULTANEOUS ROUNDS)
+      // ============================================================
+      function switchMenuTab(tab) {
+        const soloBtn = document.getElementById('tabSoloBtn');
+        const onlineBtn = document.getElementById('tabOnlineBtn');
+        const soloPanel = document.getElementById('soloMenuPanel');
+        const onlinePanel = document.getElementById('onlineMenuPanel');
+        const isOnline = tab === 'online';
+
+        soloPanel.classList.toggle('hidden', isOnline);
+        onlinePanel.classList.toggle('hidden', !isOnline);
+        soloBtn.className = isOnline
+          ? 'py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide text-slate-400 hover:text-white transition'
+          : 'py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide bg-sky-600 text-white transition';
+        onlineBtn.className = isOnline
+          ? 'py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide bg-cyan-600 text-white transition'
+          : 'py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide text-slate-400 hover:text-white transition';
+      }
+
+      function renderOnlineLobby(meta, playersObj) {
+        document.getElementById('onlineEntryActions').classList.add('hidden');
+        document.getElementById('onlineLobbyBox').classList.remove('hidden');
+        document.getElementById('lobbyRoomCodeDisplay').textContent = net.roomCode;
+
+        const entries = Object.entries(playersObj || {}).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+        document.getElementById('lobbyPlayerCount').textContent = `${entries.length} / 10`;
+        document.getElementById('lobbyPlayersList').innerHTML = entries.map(([pid, p], i) => {
+          const isHostTag = meta && pid === meta.hostId ? ' <span class="text-amber-300">(Host)</span>' : '';
+          const isMeTag = pid === net.playerId ? ' <span class="text-cyan-300">(You)</span>' : '';
+          return `
+            <div class="flex items-center justify-between bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5">
+              <span class="flex items-center gap-2 font-semibold text-slate-100">
+                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${p.color || '#3b82f6'}"></span>
+                ${p.name || 'Racer'}${isHostTag}${isMeTag}
+              </span>
+              <span class="font-mono-tech text-[10px] text-slate-400">#${i + 1}</span>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('hostStartOnlineBtn').classList.toggle('hidden', !net.isHost);
+        document.getElementById('guestWaitingMsg').classList.toggle('hidden', net.isHost);
+      }
+
+      function attachOnlineListeners() {
+        stopOnlineStreams();
+
+        const handleSnapshot = (data) => {
+          if (!data || !data.meta) return;
+          net.roomData = data;
+          const meta = data.meta;
+          const playersObj = data.players || {};
+
+          if (meta.status === 'lobby') {
+            renderOnlineLobby(meta, playersObj);
+            return;
+          }
+
+          if (meta.status === 'racing') {
+            if (inMainMenu) {
+              inMainMenu = false;
+              net.mode = 'online';
+              currentTrackKey = meta.trackKey || 'gp';
+              totalLaps = meta.totalLaps || 1;
+              track = buildTrack(currentTrackKey);
+              cars = createOnlineCarsFromMeta(meta, playersObj);
+              turnNumber = meta.turnNumber || 1;
+              net.lastResolvedTurn = 0;
+              net.submittedTurn = 0;
+              net.roundStartedAt = meta.roundStartedAt || Date.now();
+              gameOver = false;
+              finalRoundActive = false;
+              selectedActions = [];
+
+              document.getElementById('mainMenuModal').classList.add('hidden');
+              document.getElementById('overlayModal').classList.add('hidden');
+              document.getElementById('roomBadge').textContent = `ROOM: ${net.roomCode}`;
+              document.getElementById('roomBadge').classList.remove('hidden');
+              document.getElementById('roundTimerBadge').classList.remove('hidden');
+
+              syncButtonStyles();
+              renderLegend();
+              resizeCanvas();
+              startRoundClock();
+              autoSubmitIfSkipping();
+              updateUI('Spend 2 AP and lock in your move!');
+              draw(1);
+              return;
+            }
+
+            if (meta.turnNumber === turnNumber && meta.roundStartedAt) {
+              net.roundStartedAt = meta.roundStartedAt;
+            }
+
+            checkSimultaneousRoundReady(data);
+            updateUI();
+          }
+        };
+
+        fbGet().then(handleSnapshot).catch(() => {});
+
+        try {
+          const es = new EventSource(fbPath());
+          net.eventSource = es;
+          es.addEventListener('put', () => { fbGet().then(handleSnapshot).catch(() => {}); });
+          es.addEventListener('patch', () => { fbGet().then(handleSnapshot).catch(() => {}); });
+        } catch (e) {}
+
+        net.pollInterval = setInterval(() => {
+          if (net.mode !== 'online' || !net.roomCode) return;
+          fbGet().then(handleSnapshot).catch(() => {});
+        }, 2000);
+      }
+
+      async function createOnlineRoom() {
+        const nameInput = document.getElementById('playerNameInput').value.trim() || 'Host';
+        net.mode = 'online';
+        net.roomCode = generateRoomCode();
+        net.playerId = generatePlayerId();
+        net.playerName = nameInput;
+        net.isHost = true;
+
+        currentTrackKey = document.getElementById('trackSelect').value;
+        totalLaps = parseInt(document.getElementById('lapSelect').value, 10) || 1;
+
+        setOnlineStatus(`Creating room ${net.roomCode}...`, 'text-cyan-300');
+        try {
+          const pal = ONLINE_PALETTE[0];
+          await fbPut('', {
+            meta: {
+              trackKey: currentTrackKey,
+              totalLaps,
+              status: 'lobby',
+              hostId: net.playerId,
+              turnNumber: 1,
+              roundStartedAt: Date.now()
+            },
+            players: {
+              [net.playerId]: {
+                name: net.playerName,
+                color: pal.color,
+                stroke: pal.stroke,
+                joinedAt: Date.now()
+              }
+            }
+          });
+          setOnlineStatus('Room created! Share the 4-letter code.', 'text-emerald-300');
+          attachOnlineListeners();
+        } catch (err) {
+          setOnlineStatus('Could not create room. Check connection.', 'text-red-400');
+        }
+      }
+
+      async function joinOnlineRoom() {
+        const code = document.getElementById('joinRoomCodeInput').value.trim().toUpperCase();
+        const nameInput = document.getElementById('playerNameInput').value.trim() || 'Racer';
+        if (code.length !== 4) {
+          setOnlineStatus('Enter a 4-letter room code.', 'text-red-400');
+          return;
+        }
+        net.mode = 'online';
+        net.roomCode = code;
+        net.playerId = generatePlayerId();
+        net.playerName = nameInput;
+        net.isHost = false;
+
+        setOnlineStatus(`Joining ${code}...`, 'text-cyan-300');
+        try {
+          const data = await fbGet();
+          if (!data || !data.meta) {
+            setOnlineStatus('Room not found. Check the code.', 'text-red-400');
+            return;
+          }
+          if (data.meta.status !== 'lobby') {
+            setOnlineStatus('Race already in progress!', 'text-red-400');
+            return;
+          }
+          const existingCount = Object.keys(data.players || {}).length;
+          if (existingCount >= 10) {
+            setOnlineStatus('Room is full (10/10 players).', 'text-red-400');
+            return;
+          }
+          const pal = ONLINE_PALETTE[existingCount % ONLINE_PALETTE.length];
+          await fbPut(`players/${net.playerId}`, {
+            name: net.playerName,
+            color: pal.color,
+            stroke: pal.stroke,
+            joinedAt: Date.now()
+          });
+          setOnlineStatus(`Joined room ${code}!`, 'text-emerald-300');
+          attachOnlineListeners();
+        } catch (err) {
+          setOnlineStatus('Join failed. Check connection.', 'text-red-400');
+        }
+      }
+
+      async function hostStartOnlineRace() {
+        if (!net.isHost || !net.roomData) return;
+        const playerIds = Object.keys(net.roomData.players || {});
+        if (playerIds.length < 1) return;
+
+        const shuffled = shuffleArray(playerIds);
+        const now = Date.now();
+        await fbPatch('meta', {
+          status: 'racing',
+          turnOrder: shuffled,
+          turnNumber: 1,
+          roundStartedAt: now,
+          trackKey: document.getElementById('trackSelect').value,
+          totalLaps: parseInt(document.getElementById('lapSelect').value, 10) || 1
+        });
+      }
+
+      function leaveOnlineRoom() {
+        stopOnlineStreams();
+        net.mode = 'solo';
+        net.roomCode = '';
+        net.roomData = null;
+        net.isHost = false;
+        net.mySlot = -1;
+        document.getElementById('onlineEntryActions').classList.remove('hidden');
+        document.getElementById('onlineLobbyBox').classList.add('hidden');
+        document.getElementById('roomBadge').classList.add('hidden');
+        document.getElementById('roundTimerBadge').classList.add('hidden');
+        document.getElementById('hostOverrideBtn').classList.add('hidden');
+        setOnlineStatus('');
+      }
+
+      function startRoundClock() {
+        if (net.timerInterval) clearInterval(net.timerInterval);
+        net.timerInterval = setInterval(() => {
+          if (net.mode !== 'online' || inMainMenu || gameOver) return;
+          const elapsed = (Date.now() - (net.roundStartedAt || Date.now())) / 1000;
+          const remaining = Math.max(0, Math.ceil(ROUND_TIMEOUT_SEC - elapsed));
+
+          const timerBadge = document.getElementById('roundTimerBadge');
+          timerBadge.textContent = `${remaining}s`;
+          timerBadge.className = remaining <= 10
+            ? 'font-mono-tech text-[11px] font-bold bg-red-950 border border-red-400 text-red-300 px-2 py-0.5 rounded-lg'
+            : 'font-mono-tech text-[11px] font-bold bg-slate-800 border border-slate-600 text-amber-300 px-2 py-0.5 rounded-lg';
+
+          const overrideBtn = document.getElementById('hostOverrideBtn');
+          overrideBtn.classList.toggle('hidden', !(net.isHost && elapsed >= HOST_OVERRIDE_SEC && !net.resolving));
+
+          if (elapsed >= ROUND_TIMEOUT_SEC && !net.resolving) {
+            resolveSimultaneousRound((net.roomData && net.roomData.moves && net.roomData.moves[turnNumber]) || {});
+          }
+        }, 250);
+      }
+
+      async function autoSubmitIfSkipping() {
+        if (net.mode !== 'online' || gameOver) return;
+        const me = cars[net.mySlot];
+        if (!me) return;
+        if (me.skipNextTurn || me.skipTurnsRemaining > 0 || me.status === 'SKIP') {
+          net.submittedTurn = turnNumber;
+          await fbPut(`moves/${turnNumber}/${net.mySlot}`, { skipped: true }).catch(() => {});
+          updateUI('Off-track recovery — turn auto-submitted.');
+        }
+      }
+
+      async function submitOnlineMove() {
+        const me = cars[net.mySlot];
+        if (!me || net.submittedTurn === turnNumber) return;
+
+        if (me.skipNextTurn || me.skipTurnsRemaining > 0 || me.status === 'SKIP') {
+          await autoSubmitIfSkipping();
+          return;
+        }
+        if (selectedActions.length < 2) {
+          updateUI(`Spend ${2 - selectedActions.length} more AP before locking in!`);
+          return;
+        }
+
+        const { throttle, steer } = getNetActionDelta(selectedActions);
+        net.submittedTurn = turnNumber;
+        selectedActions = [];
+        syncButtonStyles();
+        updateUI('Locked in! Waiting for other racers...');
+        draw(1);
+
+        try {
+          await fbPut(`moves/${turnNumber}/${net.mySlot}`, { throttle, steer });
+        } catch (e) {
+          net.submittedTurn = 0;
+          updateUI('Network error — please try locking in again.');
+        }
+      }
+
+      function checkSimultaneousRoundReady(data) {
+        if (net.resolving || gameOver) return;
+        const roundMoves = (data.moves && data.moves[turnNumber]) || {};
+        const activeCars = cars.filter(c => c.status !== 'CRASHED' && c.status !== 'FINISHED');
+        if (activeCars.length === 0) return;
+
+        const allIn = activeCars.every(c => Boolean(roundMoves[c.slotIndex]));
+        if (allIn) {
+          resolveSimultaneousRound(roundMoves);
+        }
+      }
+
+      function resolveSimultaneousRound(roundMoves) {
+        if (net.resolving || net.lastResolvedTurn === turnNumber || gameOver) return;
+        net.resolving = true;
+        net.lastResolvedTurn = turnNumber;
+        document.getElementById('hostOverrideBtn').classList.add('hidden');
+
+        const activeCars = cars.filter(c => c.status !== 'CRASHED' && c.status !== 'FINISHED');
+        const plans = activeCars.map(car => {
+          const raw = roundMoves[car.slotIndex];
+          if (car.skipNextTurn || car.skipTurnsRemaining > 0 || car.status === 'SKIP' || (raw && raw.skipped)) {
+            return { car, skipped: true };
+          }
+          const t = raw ? (raw.throttle || 0) : 0;
+          const s = raw ? (raw.steer || 0) : 0;
+          const next = computeNewVelocity(car, t, s);
+          return {
+            car,
+            skipped: false,
+            prevX: car.x,
+            prevY: car.y,
+            targetX: car.x + next.vx,
+            targetY: car.y + next.vy,
+            next
+          };
+        });
+
+        const movingPlans = plans.filter(p => !p.skipped).sort((a, b) => {
+          const pDiff = b.car.totalProgress - a.car.totalProgress;
+          if (Math.abs(pDiff) > 0.01) return pDiff;
+          return a.car.slotIndex - b.car.slotIndex;
+        });
+
+        const claimed = new Set();
+        for (const p of movingPlans) {
+          const key = `${p.targetX},${p.targetY}`;
+          if (isInBounds(p.targetX, p.targetY) && claimed.has(key)) {
+            p.targetX = p.prevX;
+            p.targetY = p.prevY;
+            p.next = { vx: 0, vy: 0, speed: 0 };
+          }
+          claimed.add(`${p.targetX},${p.targetY}`);
+        }
+
+        for (const p of plans) {
+          const c = p.car;
+          if (p.skipped) {
+            processOffTrackSkip(c);
+            continue;
+          }
+          c.x = p.targetX;
+          c.y = p.targetY;
+          c.vx = p.next.vx;
+          c.vy = p.next.vy;
+          c.speed = p.next.speed;
+
+          if (isInBounds(c.x, c.y)) {
+            const h = trackHeadingAt(c.x, c.y, c.fx, c.fy);
+            c.fx = h.fx;
+            c.fy = h.fy;
+            c.trail.push({ x: c.x, y: c.y });
+            if (c.trail.length > 40) c.trail.shift();
+
+            if (!isOnRoad(c.x, c.y)) {
+              c.skipNextTurn = true;
+              c.skipTurnsRemaining = 2;
+              c.status = 'SKIP';
+              if (c.isPlayer) triggerOffTrackFX();
+            } else {
+              c.status = 'OK';
+            }
+            updateWaypoints(c, p.prevX, p.prevY);
+          } else {
+            updateWaypoints(c, p.prevX, p.prevY);
+            if (c.status !== 'FINISHED') c.status = 'CRASHED';
+          }
+
+          if (c.status === 'FINISHED') finalRoundActive = true;
+        }
+
+        draw(1);
+
+        const remainingActive = cars.filter(c => c.status !== 'CRASHED' && c.status !== 'FINISHED');
+        if (finalRoundActive || remainingActive.length === 0) {
+          net.resolving = false;
+          if (cars.some(c => c.status === 'FINISHED')) {
+            resolveFinalRound();
+          } else {
+            gameOver = true;
+            showOverlay('💥', 'All Cars Crashed!', 'No one finished the race.', 'border-red-500');
+          }
+          updateUI('Race finished!');
+          return;
+        }
+
+        turnNumber += 1;
+        net.roundStartedAt = Date.now();
+        net.resolving = false;
+        if (net.isHost) {
+          fbPatch('meta', { turnNumber, roundStartedAt: net.roundStartedAt }).catch(() => {});
+        }
+        autoSubmitIfSkipping();
+        updateUI(`Round ${turnNumber} started! Pick 2 AP.`);
+        draw(1);
       }
 
       // ============================================================
@@ -1826,6 +2474,7 @@
 
       function openMainMenu() {
         clearAiTimer();
+        leaveOnlineRoom();
         inMainMenu = true;
         isAnimating = false;
         animState = null;
@@ -1850,7 +2499,7 @@
           if (!ACTION_META[action]) return;
 
           if (selectedActions.length >= 2) {
-            selectedActions = [action]; // Quick restart selection with new AP 1
+            selectedActions = [action];
           } else {
             selectedActions.push(action);
           }
@@ -1871,11 +2520,30 @@
       });
 
       document.getElementById('commitBtn').addEventListener('click', commitTurn);
-      document.getElementById('resetBtn').addEventListener('click', resetRace);
-      document.getElementById('playAgainBtn').addEventListener('click', resetRace);
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        if (net.mode === 'online') return openMainMenu();
+        resetRace();
+      });
+      document.getElementById('playAgainBtn').addEventListener('click', () => {
+        if (net.mode === 'online') return openMainMenu();
+        resetRace();
+      });
       document.getElementById('menuBtn').addEventListener('click', openMainMenu);
       document.getElementById('endMenuBtn').addEventListener('click', openMainMenu);
       document.getElementById('startRaceBtn').addEventListener('click', startRaceFromMenu);
+
+      // Online Multiplayer UI Listeners
+      document.getElementById('tabSoloBtn').addEventListener('click', () => switchMenuTab('solo'));
+      document.getElementById('tabOnlineBtn').addEventListener('click', () => switchMenuTab('online'));
+      document.getElementById('createRoomBtn').addEventListener('click', createOnlineRoom);
+      document.getElementById('joinRoomBtn').addEventListener('click', joinOnlineRoom);
+      document.getElementById('hostStartOnlineBtn').addEventListener('click', hostStartOnlineRace);
+      document.getElementById('leaveLobbyBtn').addEventListener('click', leaveOnlineRoom);
+      document.getElementById('hostOverrideBtn').addEventListener('click', () => {
+        if (!net.isHost || net.resolving || net.mode !== 'online') return;
+        resolveSimultaneousRound((net.roomData && net.roomData.moves && net.roomData.moves[turnNumber]) || {});
+      });
+
       document.getElementById('trackSelect').addEventListener('change', resetRace);
       document.getElementById('lapSelect').addEventListener('change', resetRace);
       document.getElementById('aiCountSelect').addEventListener('change', resetRace);
