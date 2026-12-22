@@ -68,7 +68,7 @@
       color: #fff;
       box-shadow: 0 0 14px rgba(168, 85, 247, 0.5);
     }
-    /* Primary Action Buttons (Start Race, Commit Move, Restart, Got It) */
+    /* Primary Action Buttons */
     .commit-btn {
       background: linear-gradient(135deg, #2563eb, #0284c7);
       border: 1px solid #7dd3fc;
@@ -216,7 +216,7 @@
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
         <div id="legendList" class="flex flex-wrap items-center gap-3"></div>
         <div class="font-mono-tech text-[10px] sm:text-[11px] text-slate-400">
-          Grid: 40&times;24 (ticks every 5) &bull; +x East, +y South &bull; Clockwise from 12 o'clock
+          Pass Gates 1 &rarr; 2 &rarr; 3 &rarr; Finish &bull; Clockwise from 12 o'clock
         </div>
       </div>
     </section>
@@ -242,7 +242,12 @@
 
       <!-- Player Vector Readout -->
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
-        <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Blue Car Vector</h2>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Blue Car Vector</h2>
+          <span id="checkpointBadge" class="font-mono-tech text-[10px] font-bold bg-amber-500/15 border border-amber-400/50 text-amber-300 px-2 py-0.5 rounded-lg">
+            Gate: CP 1
+          </span>
+        </div>
         <div class="grid grid-cols-2 gap-1.5 font-mono-tech text-[11px]">
           <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2">
             <div class="text-[9px] text-slate-400 uppercase">Position</div>
@@ -267,7 +272,7 @@
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3 shadow-xl">
         <div id="skipNotice" class="hidden mb-2.5 bg-amber-500/20 border border-amber-400/70 text-amber-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
           ⚠️ OFF TRACK — SKIP TURN<br>
-          <span id="skipNoticeSub" class="font-normal opacity-90">You lose 2 turns, then return to the track at Speed 0.</span>
+          <span id="skipNoticeSub" class="font-normal opacity-90">You lose 2 turns, then return before your gate at Speed 0.</span>
         </div>
 
         <div id="blockedNotice" class="hidden mb-2.5 bg-red-500/20 border border-red-400/80 text-red-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
@@ -300,7 +305,7 @@
           </div>
         </div>
 
-        <!-- Throttle Options (Spend 1 AP each, click twice for Double) -->
+        <!-- Throttle Options -->
         <div class="mb-2.5">
           <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">1. Throttle (1 AP each)</div>
           <div class="grid grid-cols-3 gap-1.5">
@@ -319,7 +324,7 @@
           </div>
         </div>
 
-        <!-- Car-Relative Steering Options (Spend 1 AP each, click twice for Double) -->
+        <!-- Car-Relative Steering Options -->
         <div class="mb-3">
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Steering (1 AP each)</span>
@@ -448,7 +453,7 @@
         </div>
       </div>
 
-      <!-- Online Multiplayer Panel (Firebase Realtime Database) -->
+      <!-- Online Multiplayer Panel -->
       <div id="onlineMenuPanel" class="hidden space-y-3">
         <div>
           <label for="playerNameInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
@@ -526,15 +531,15 @@
         <button id="closeRulesBtn" type="button" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
       </div>
       <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
+        <li><strong>Checkpoint Gates (No Corner-Cutting):</strong> Each track has <strong>3 visible Checkpoint Gates</strong> (<strong>1 &rarr; 2 &rarr; 3</strong>) across the road. Your next required gate glows bright amber on the track. You must pass through all 3 gates in order before crossing the checkered Finish Line counts!</li>
         <li><strong>2 Action Points (AP) Per Turn:</strong> Spend exactly <strong>2 AP</strong> each turn across Throttle (<em>Brake -1, Coast 0, Accel +1</em>) and Steering (<em>Left -1, Straight 0, Right +1</em>). Click the same button twice to perform a double move: <strong>Double Accel (+2)</strong>, <strong>Double Brake (-2)</strong>, <strong>Double Left (-2)</strong>, or <strong>Double Right (+2)</strong>!</li>
         <li><strong>Live Move Preview:</strong> As you spend AP, a dotted line and translucent ghost car show where your car will land and which direction it will face. Cyan means on-track, amber means off-track, and red means blocked or out of bounds.</li>
         <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road.</li>
         <li><strong>AI Difficulty:</strong> <em>Easy AI</em> is limited to the 9 standard moves (no double AP). <em>Normal AI</em> can use all 13 moves including double throttle and double steering.</li>
         <li><strong>Online Multiplayer (Up to 10P):</strong> Simultaneous round submission with a 30-second clock. At 20 seconds, the Host can override unsubmitted players (they coast straight). At 30 seconds, the round auto-resolves.</li>
-        <li><strong>No Overlapping / Redo Rule:</strong> Two active cars can never occupy the same grid square. In Solo mode, blocked moves let you click Clear and redo. Online, the leading car keeps the square and the second stays put.</li>
-        <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass costs <strong>2 turns</strong>. After the second skipped turn, your car is moved to the nearest open road square at <strong>velocity (0, 0)</strong>.</li>
-        <li><strong>Equal-Turns Finish &amp; Tie-Breaker:</strong> When a car crosses the finish line, the current round continues until all players have had an equal number of turns (skipped turns still count). If multiple cars finish on that round, the car farthest past the line on the x-axis wins (equal x = tie).</li>
-        <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over) unless you crossed the finish line on that move.</li>
+        <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass costs <strong>2 turns</strong>. After the second skipped turn, your car recovers to the nearest open road square <strong>just before your current Checkpoint Gate</strong> at <strong>velocity (0, 0)</strong>.</li>
+        <li><strong>Equal-Turns Finish &amp; Tie-Breaker:</strong> When a car crosses the finish line (after clearing Gates 1&ndash;3), the current round continues until all players have had an equal number of turns. Ties on the same round are broken by distance past the line on the x-axis.</li>
+        <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over) unless you crossed the finish line on that move with all 3 gates cleared.</li>
       </ul>
       <button id="gotItRulesBtn" type="button" class="commit-btn w-full mt-5 py-2.5 rounded-xl font-bold text-white text-sm">
         Got It — Let's Race!
@@ -571,7 +576,6 @@
         { id: 'ai-pink',    name: 'AI Pink',    short: 'Pink',    color: '#ec4899', stroke: '#fbcfe8', skill: 0.79 }
       ];
 
-      // 10 Distinct Car Colors for Online Multiplayer Grid
       const ONLINE_PALETTE = [
         { label: 'Blue',    color: '#3b82f6', stroke: '#bfdbfe' },
         { label: 'Red',     color: '#ef4444', stroke: '#fca5a5' },
@@ -594,7 +598,7 @@
       const HOST_OVERRIDE_SEC = 20;
 
       const net = {
-        mode: 'solo',         // 'solo' | 'online'
+        mode: 'solo',
         roomCode: '',
         playerId: '',
         playerName: '',
@@ -744,7 +748,6 @@
         }
       };
 
-      // Closed Catmull-Rom Spline Sampler
       function sampleClosedSpline(points, samplesPerSegment = 14) {
         const n = points.length;
         const out = [];
@@ -775,7 +778,7 @@
         return out;
       }
 
-      // Build rasterized road grid + ordered checkpoints from spline
+      // Build rasterized road grid + 3 visible perpendicular checkpoint gates
       function buildTrack(key) {
         const def = TRACK_DEFS[key];
         const centerline = sampleClosedSpline(def.controlPoints, 16);
@@ -796,22 +799,27 @@
 
         const road = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
         const distField = Array.from({ length: ROWS }, () => Array(COLS).fill(99));
+        const splineIdxField = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
 
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
             let minD = Infinity;
+            let closestIdx = 0;
             for (let i = 0; i < ordered.length; i++) {
               const d = Math.hypot(c - ordered[i].x, r - ordered[i].y);
-              if (d < minD) minD = d;
+              if (d < minD) {
+                minD = d;
+                closestIdx = i;
+              }
             }
             distField[r][c] = minD;
+            splineIdxField[r][c] = closestIdx;
             if (minD <= def.halfWidth) {
               road[r][c] = true;
             }
           }
         }
 
-        // Guarantee clean 12 o'clock starting grid around startPoint (fits 10-car F1 staggered grid)
         const sx = Math.round(def.startPoint.x);
         const sy = Math.round(def.startPoint.y);
         for (let r = sy - 1; r <= sy + 1; r++) {
@@ -822,14 +830,32 @@
           }
         }
 
-        const numWaypoints = 16;
-        const waypoints = [];
-        for (let w = 0; w < numWaypoints; w++) {
-          const idx = Math.floor((w / numWaypoints) * ordered.length);
-          waypoints.push({
-            x: ordered[idx].x,
-            y: ordered[idx].y,
-            splineIdx: idx
+        // 3 visible Checkpoint Gates across the road (at 25%, 50%, 75% of the lap)
+        const checkpoints = [];
+        for (let g = 1; g <= 3; g++) {
+          const idx = Math.floor((g / 4) * ordered.length);
+          const pt = ordered[idx];
+          const prev = ordered[(idx - 3 + ordered.length) % ordered.length];
+          const next = ordered[(idx + 3) % ordered.length];
+          const tx = next.x - prev.x;
+          const ty = next.y - prev.y;
+          const tLen = Math.hypot(tx, ty) || 1;
+          // Unit normal perpendicular to road tangent
+          const nx = -ty / tLen;
+          const ny = tx / tLen;
+          const span = def.halfWidth + 0.55;
+          checkpoints.push({
+            id: g,
+            splineIdx: idx,
+            x: pt.x,
+            y: pt.y,
+            nx,
+            ny,
+            ax: pt.x - nx * span,
+            ay: pt.y - ny * span,
+            bx: pt.x + nx * span,
+            by: pt.y + ny * span,
+            hitSpan: def.halfWidth + 1.15
           });
         }
 
@@ -839,10 +865,11 @@
           halfWidth: def.halfWidth,
           road,
           distField,
+          splineIdxField,
           centerline: ordered,
           startX: sx,
           startY: sy,
-          waypoints
+          checkpoints
         };
       }
 
@@ -858,7 +885,7 @@
       let currentTrackKey = 'gp';
       let totalLaps = 1;
       let aiCount = 2;
-      let aiDifficulty = 'normal'; // 'easy' (9 moves) | 'normal' (13 moves)
+      let aiDifficulty = 'normal';
       let track = buildTrack(currentTrackKey);
 
       let turnNumber = 1;
@@ -870,7 +897,6 @@
       let isAnimating = false;
       let animState = null;
 
-      // 2 Action Point (AP) selection state
       const ACTION_META = {
         brake:    { label: 'Brake (-1)',    kind: 'throttle', val: -1 },
         coast:    { label: 'Coast (0)',     kind: 'throttle', val: 0 },
@@ -930,7 +956,7 @@
             speed: 0,
             trail: [{ x: gridSlots[0].x, y: gridSlots[0].y }],
             lap: 1,
-            nextWaypoint: 1,
+            nextCheckpoint: 0, // 0=CP1, 1=CP2, 2=CP3, 3=Finish Line
             totalProgress: 0,
             skipNextTurn: false,
             skipTurnsRemaining: 0,
@@ -960,7 +986,7 @@
             speed: 0,
             trail: [{ x: slot.x, y: slot.y }],
             lap: 1,
-            nextWaypoint: 1,
+            nextCheckpoint: 0,
             totalProgress: 0,
             skipNextTurn: false,
             skipTurnsRemaining: 0,
@@ -1009,7 +1035,7 @@
             speed: 0,
             trail: [{ x: slot.x, y: slot.y }],
             lap: 1,
-            nextWaypoint: 1,
+            nextCheckpoint: 0,
             totalProgress: 0,
             skipNextTurn: false,
             skipTurnsRemaining: 0,
@@ -1037,7 +1063,25 @@
         ) || null;
       }
 
-      function findNearestRoadCell(x, y, excludeId) {
+      function getNearestSplineIdx(x, y) {
+        if (isInBounds(Math.round(x), Math.round(y))) {
+          return track.splineIdxField[Math.round(y)][Math.round(x)];
+        }
+        const cl = track.centerline;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < cl.length; i++) {
+          const d = Math.hypot(x - cl[i].x, y - cl[i].y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      }
+
+      // Recover to nearest open road square AT OR BEFORE the car's current target gate
+      function findNearestRoadCell(x, y, excludeId, maxSplineIdx = null) {
         let bestUnoccupied = null;
         let bestUnoccupiedDist = Infinity;
         let bestAny = null;
@@ -1046,6 +1090,7 @@
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
             if (!isOnRoad(c, r)) continue;
+            if (maxSplineIdx !== null && track.splineIdxField[r][c] > maxSplineIdx) continue;
             const d = Math.hypot(c - x, r - y);
             if (d < bestAnyDist) {
               bestAnyDist = d;
@@ -1072,7 +1117,12 @@
           return `${car.name} skipped turn — off track (${car.skipTurnsRemaining} recovery turn left).`;
         }
 
-        const spot = findNearestRoadCell(car.x, car.y, car.id);
+        // Enforce recovering strictly before the unpassed checkpoint gate
+        let maxSplineIdx = null;
+        if (car.nextCheckpoint < track.checkpoints.length) {
+          maxSplineIdx = Math.max(0, track.checkpoints[car.nextCheckpoint].splineIdx - 2);
+        }
+        const spot = findNearestRoadCell(car.x, car.y, car.id, maxSplineIdx);
         car.x = spot.x;
         car.y = spot.y;
         car.vx = 0;
@@ -1085,7 +1135,15 @@
         car.skipNextTurn = false;
         car.skipTurnsRemaining = 0;
         car.status = 'OK';
-        return `${car.name} recovered to (${car.x}, ${car.y}) • Velocity reset to (0, 0).`;
+        return `${car.name} recovered to (${car.x}, ${car.y}) before ${getNextGateLabel(car)} • Speed 0.`;
+      }
+
+      function getNextGateLabel(car) {
+        if (car.status === 'FINISHED') return 'FINISHED';
+        if (car.nextCheckpoint < track.checkpoints.length) {
+          return `CP ${car.nextCheckpoint + 1}`;
+        }
+        return 'Finish';
       }
 
       function snapToCompass(dx, dy) {
@@ -1129,6 +1187,17 @@
         return { vx: nvx, vy: nvy, speed: newSpeed };
       }
 
+      // Check if movement segment (x1,y1)->(x2,y2) passes through gate segment (ax,ay)->(bx,by)
+      function segmentsIntersect(x1, y1, x2, y2, ax, ay, bx, by) {
+        const orient = (px, py, qx, qy, rx, ry) => (qy - py) * (rx - qx) - (qx - px) * (ry - qy);
+        const d1 = orient(x1, y1, x2, y2, ax, ay);
+        const d2 = orient(x1, y1, x2, y2, bx, by);
+        const d3 = orient(ax, ay, bx, by, x1, y1);
+        const d4 = orient(ax, ay, bx, by, x2, y2);
+        return ((d1 >= 0 && d2 <= 0) || (d1 <= 0 && d2 >= 0)) &&
+               ((d3 >= 0 && d4 <= 0) || (d3 <= 0 && d4 >= 0));
+      }
+
       function distPointToSegment(px, py, x1, y1, x2, y2) {
         const dx = x2 - x1;
         const dy = y2 - y1;
@@ -1138,23 +1207,32 @@
         return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
       }
 
-      function updateWaypoints(car, prevX, prevY) {
+      function updateCheckpoints(car, prevX, prevY) {
         if (car.status === 'CRASHED' || car.status === 'FINISHED') return;
 
-        const wpCount = track.waypoints.length;
+        const cpCount = track.checkpoints.length;
 
+        // Require crossing each visible gate IN ORDER (CP 1 -> CP 2 -> CP 3)
         let advanced = true;
-        while (advanced && car.nextWaypoint !== 0) {
+        while (advanced && car.nextCheckpoint < cpCount) {
           advanced = false;
-          const target = track.waypoints[car.nextWaypoint];
-          const segDist = distPointToSegment(target.x, target.y, prevX, prevY, car.x, car.y);
-          if (segDist <= track.halfWidth + 2.8) {
-            car.nextWaypoint = (car.nextWaypoint + 1) % wpCount;
+          const cp = track.checkpoints[car.nextCheckpoint];
+          const span = cp.hitSpan;
+          const crossed = segmentsIntersect(
+            prevX, prevY, car.x, car.y,
+            cp.x - cp.nx * span, cp.y - cp.ny * span,
+            cp.x + cp.nx * span, cp.y + cp.ny * span
+          );
+          const nearGate = distPointToSegment(cp.x, cp.y, prevX, prevY, car.x, car.y) <= cp.hitSpan;
+
+          if (crossed || nearGate) {
+            car.nextCheckpoint += 1;
             advanced = true;
           }
         }
 
-        if (car.nextWaypoint === 0) {
+        // Only allow crossing the Finish Line once ALL 3 checkpoint gates are cleared
+        if (car.nextCheckpoint >= cpCount) {
           const crossedX = prevX < track.startX && car.x >= track.startX;
           let yAtLine = car.y;
           if (crossedX && car.x !== prevX) {
@@ -1167,21 +1245,23 @@
               car.status = 'FINISHED';
               car.finishedTurn = turnNumber;
               car.finishX = car.x;
-              car.totalProgress = totalLaps * wpCount;
+              car.totalProgress = totalLaps * (cpCount + 1);
             } else {
               car.lap += 1;
-              car.nextWaypoint = 1;
-              car.totalProgress = (car.lap - 1) * wpCount;
+              car.nextCheckpoint = 0;
+              car.totalProgress = (car.lap - 1) * (cpCount + 1);
             }
             return;
           }
         }
 
-        const completed = car.nextWaypoint === 0 ? wpCount - 0.1 : car.nextWaypoint - 1;
-        const nextWp = track.waypoints[car.nextWaypoint];
-        const nextDist = Math.hypot(car.x - nextWp.x, car.y - nextWp.y);
-        const frac = Math.max(0, 1 - nextDist / 12);
-        car.totalProgress = (car.lap - 1) * wpCount + completed + frac;
+        // Standings progress synced directly to visible Checkpoint Gates
+        const target = car.nextCheckpoint < cpCount
+          ? track.checkpoints[car.nextCheckpoint]
+          : { x: track.startX, y: track.startY };
+        const dist = Math.hypot(car.x - target.x, car.y - target.y);
+        const frac = Math.max(0, Math.min(0.95, 1 - dist / 30));
+        car.totalProgress = (car.lap - 1) * (cpCount + 1) + car.nextCheckpoint + frac;
       }
 
       // ============================================================
@@ -1197,12 +1277,20 @@
           candidates.push([2, 0], [-2, 0], [0, -2], [0, 2]);
         }
 
-        const wpCount = track.waypoints.length;
-        const lookIdx = (aiCar.nextWaypoint + 1) % wpCount;
-        const wpNow = track.waypoints[aiCar.nextWaypoint];
-        const wpAhead = track.waypoints[lookIdx];
-        const goalX = wpNow.x * 0.65 + wpAhead.x * 0.35;
-        const goalY = wpNow.y * 0.65 + wpAhead.y * 0.35;
+        // Steer along centerline toward the next checkpoint gate
+        const cl = track.centerline;
+        const curIdx = getNearestSplineIdx(aiCar.x, aiCar.y);
+        const targetIdxNow = (curIdx + 12) % cl.length;
+        const targetIdxAhead = (curIdx + 22) % cl.length;
+        const ptNow = cl[targetIdxNow];
+        const ptAhead = cl[targetIdxAhead];
+
+        const gate = aiCar.nextCheckpoint < track.checkpoints.length
+          ? track.checkpoints[aiCar.nextCheckpoint]
+          : { x: track.startX, y: track.startY };
+
+        const goalX = ptNow.x * 0.55 + ptAhead.x * 0.25 + gate.x * 0.2;
+        const goalY = ptNow.y * 0.55 + ptAhead.y * 0.25 + gate.y * 0.2;
 
         let best = null;
         let bestScore = -Infinity;
@@ -1217,7 +1305,7 @@
 
           const onRoad = isOnRoad(nx, ny);
           const distToGoal = Math.hypot(nx - goalX, ny - goalY);
-          const distToNow = Math.hypot(nx - wpNow.x, ny - wpNow.y);
+          const distToNow = Math.hypot(nx - ptNow.x, ny - ptNow.y);
 
           let score = -distToGoal * 1.4 - distToNow * 0.6;
           if (!onRoad) {
@@ -1251,7 +1339,7 @@
       }
 
       // ============================================================
-      // FX HELPERS (Off-Track Flash, Shake, Confetti)
+      // FX HELPERS
       // ============================================================
       function triggerOffTrackFX() {
         flashOverlay.style.opacity = '1';
@@ -1278,7 +1366,7 @@
       }
 
       // ============================================================
-      // TURN ENGINE (Sequential Solo & Simultaneous Online)
+      // TURN ENGINE
       // ============================================================
       function clearAiTimer() {
         if (aiTurnTimeout) {
@@ -1315,7 +1403,7 @@
         standingsEl.innerHTML = sorted.map((c, idx) => {
           const finishNote = c.status === 'FINISHED' && c.finishX !== null
             ? ` &bull; +${c.finishX - track.startX} sq`
-            : '';
+            : ` &bull; ${getNextGateLabel(c)}`;
           return `
             <div class="flex items-center justify-between">
               <span class="flex items-center gap-1.5 font-semibold text-slate-100">
@@ -1519,9 +1607,9 @@
                 car.status = 'OK';
               }
 
-              updateWaypoints(car, startX, startY);
+              updateCheckpoints(car, startX, startY);
             } else {
-              updateWaypoints(car, startX, startY);
+              updateCheckpoints(car, startX, startY);
               if (car.status !== 'FINISHED') {
                 car.status = 'CRASHED';
               }
@@ -1544,7 +1632,7 @@
           } else if (stayedParked) {
             logMsg = `${car.name} stayed parked at (${car.x}, ${car.y}) • Speed 0.`;
           } else {
-            logMsg = `${car.name} moved to (${car.x}, ${car.y}) • Speed ${car.speed}.`;
+            logMsg = `${car.name} moved to (${car.x}, ${car.y}) • Next: ${getNextGateLabel(car)}.`;
           }
 
           if (checkRaceEnd(car)) {
@@ -1677,6 +1765,17 @@
         document.getElementById('turnBadge').textContent = isOnline ? `Round ${turnNumber}` : `Turn ${turnNumber}`;
         document.getElementById('turnBannerLabel').textContent = isOnline ? 'Submissions' : 'Turn Order';
 
+        const cpBadge = document.getElementById('checkpointBadge');
+        if (cpBadge) {
+          if (player.nextCheckpoint < track.checkpoints.length) {
+            cpBadge.textContent = `Next: CP ${player.nextCheckpoint + 1}`;
+            cpBadge.className = 'font-mono-tech text-[10px] font-bold bg-amber-500/15 border border-amber-400/50 text-amber-300 px-2 py-0.5 rounded-lg';
+          } else {
+            cpBadge.textContent = 'Next: FINISH!';
+            cpBadge.className = 'font-mono-tech text-[10px] font-bold bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 px-2 py-0.5 rounded-lg';
+          }
+        }
+
         const turnOrderBar = document.getElementById('turnOrderBar');
         const roundMoves = (isOnline && net.roomData && net.roomData.moves && net.roomData.moves[turnNumber]) || {};
         turnOrderBar.innerHTML = cars.map((c, idx) => {
@@ -1724,7 +1823,7 @@
                 <span>${c.name}</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <span class="font-mono-tech text-[10px] text-slate-400">L${c.lap}</span>
+                <span class="font-mono-tech text-[10px] text-amber-300/90">${getNextGateLabel(c)}</span>
                 <span class="font-mono-tech text-[9px] font-bold px-1.5 py-0.5 rounded border ${badgeClass}">${c.status}</span>
               </div>
             </div>
@@ -1747,8 +1846,8 @@
         if (playerSkipping) {
           const left = player.skipTurnsRemaining > 0 ? player.skipTurnsRemaining : 2;
           document.getElementById('skipNoticeSub').textContent = left > 1
-            ? `${left} turns left before returning to the track at Speed 0.`
-            : `Final recovery turn — you'll return to the track at Speed 0!`;
+            ? `${left} turns left before returning before ${getNextGateLabel(player)} at Speed 0.`
+            : `Final recovery turn — returning before ${getNextGateLabel(player)} at Speed 0!`;
         }
 
         const commitBtn = document.getElementById('commitBtn');
@@ -1776,7 +1875,7 @@
       }
 
       // ============================================================
-      // CANVAS DRAWING (40 x 24 Track, Curbs, Centerline, Cars)
+      // CANVAS DRAWING (40 x 24 Track, Checkpoint Gates, Cars)
       // ============================================================
       function resizeCanvas() {
         const rect = wrapper.getBoundingClientRect();
@@ -1858,8 +1957,69 @@
         ctx.stroke();
         ctx.restore();
 
+        // 4b. 3 Visible Checkpoint Gates (CP 1, CP 2, CP 3)
+        const myCar = net.mode === 'online' ? cars[net.mySlot] : cars[0];
+        const myNextCp = myCar ? myCar.nextCheckpoint : 0;
+
+        track.checkpoints.forEach((cp, idx) => {
+          const isNext = !gameOver && myCar && myCar.status !== 'FINISHED' && idx === myNextCp;
+          const isCleared = myCar && (idx < myNextCp || myCar.status === 'FINISHED');
+
+          const x1 = (cp.ax + 0.5) * cw;
+          const y1 = (cp.ay + 0.5) * ch;
+          const x2 = (cp.bx + 0.5) * cw;
+          const y2 = (cp.by + 0.5) * ch;
+          const cx = (cp.x + 0.5) * cw;
+          const cy = (cp.y + 0.5) * ch;
+
+          ctx.save();
+          if (isNext) {
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 3.5;
+            ctx.setLineDash([6, 4]);
+          } else if (isCleared) {
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([4, 5]);
+          } else {
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([4, 5]);
+          }
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Numbered gate badge
+          const rBadge = Math.max(9, Math.min(cw, ch) * 0.45);
+          ctx.fillStyle = isNext ? '#f59e0b' : (isCleared ? '#059669' : '#334155');
+          ctx.strokeStyle = isNext ? '#fef08a' : '#e2e8f0';
+          ctx.lineWidth = isNext ? 2 : 1.2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rBadge, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isNext ? '#020617' : '#f8fafc';
+          ctx.font = `800 ${Math.max(9, rBadge * 1.1)}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(cp.id), cx, cy + 0.5);
+          ctx.restore();
+        });
+
         // 5. Checkered Start / Finish Line at 12 o'clock ONLY
         const sfX = track.startX * cw;
+        const finishReady = !gameOver && myCar && myCar.status !== 'FINISHED' && myNextCp >= track.checkpoints.length;
         for (let r = 0; r < ROWS; r++) {
           if (Math.abs(r - track.startY) > track.halfWidth + 1.5) continue;
           if (!track.road[r][track.startX]) continue;
@@ -1873,6 +2033,13 @@
           ctx.fillRect(sfX + cw * 0.18, y, cw * 0.18, half);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(sfX + cw * 0.18, y + half, cw * 0.18, half);
+        }
+        if (finishReady) {
+          ctx.save();
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(sfX - 2, (track.startY - 1.5) * ch, cw * 0.36 + 4, ch * 4);
+          ctx.restore();
         }
 
         // 6. Coordinate ticks every 5 squares
@@ -2406,9 +2573,9 @@
             } else {
               c.status = 'OK';
             }
-            updateWaypoints(c, p.prevX, p.prevY);
+            updateCheckpoints(c, p.prevX, p.prevY);
           } else {
-            updateWaypoints(c, p.prevX, p.prevY);
+            updateCheckpoints(c, p.prevX, p.prevY);
             if (c.status !== 'FINISHED') c.status = 'CRASHED';
           }
 
@@ -2468,7 +2635,7 @@
 
         syncButtonStyles();
         renderLegend();
-        updateUI('Spend 2 AP to preview your move, then press Commit Move!');
+        updateUI('Pass Gates 1 → 2 → 3 → Finish! Spend 2 AP to start.');
         draw(1);
       }
 
@@ -2490,7 +2657,7 @@
       }
 
       // ============================================================
-      // EVENT LISTENERS (Touch & Mouse)
+      // EVENT LISTENERS
       // ============================================================
       document.querySelectorAll('.ap-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2532,7 +2699,6 @@
       document.getElementById('endMenuBtn').addEventListener('click', openMainMenu);
       document.getElementById('startRaceBtn').addEventListener('click', startRaceFromMenu);
 
-      // Online Multiplayer UI Listeners
       document.getElementById('tabSoloBtn').addEventListener('click', () => switchMenuTab('solo'));
       document.getElementById('tabOnlineBtn').addEventListener('click', () => switchMenuTab('online'));
       document.getElementById('createRoomBtn').addEventListener('click', createOnlineRoom);
