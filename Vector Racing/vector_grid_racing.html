@@ -68,6 +68,13 @@
       color: #fff;
       box-shadow: 0 0 14px rgba(168, 85, 247, 0.5);
     }
+    /* Slam Brakes Active */
+    .btn-slam-active {
+      background: linear-gradient(135deg, #dc2626, #991b1b) !important;
+      border-color: #fde047 !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 0 2px #fde047, 0 0 18px rgba(239, 68, 68, 0.65) !important;
+    }
     /* Primary Action Buttons */
     .commit-btn {
       background: linear-gradient(135deg, #2563eb, #0284c7);
@@ -275,6 +282,11 @@
           <span id="skipNoticeSub" class="font-normal opacity-90">You lose 2 turns, then return before your gate at Speed 0.</span>
         </div>
 
+        <div id="apPenaltyNotice" class="hidden mb-2.5 bg-red-500/20 border border-red-400/70 text-red-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
+          🛑 BRAKE RECOVERY — 1 AP ONLY<br>
+          <span class="font-normal opacity-90">You slammed the brakes last turn, so you only have 1 AP this turn.</span>
+        </div>
+
         <div id="blockedNotice" class="hidden mb-2.5 bg-red-500/20 border border-red-400/80 text-red-200 rounded-xl p-2 text-[11px] font-bold leading-snug text-center">
           🚫 BLOCKED!<br>
           <span id="blockedMsg" class="font-normal opacity-95">That space is occupied. Redo your move!</span>
@@ -325,7 +337,7 @@
         </div>
 
         <!-- Car-Relative Steering Options -->
-        <div class="mb-3">
+        <div class="mb-2.5">
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Steering (1 AP each)</span>
             <span class="text-[9px] font-mono-tech text-amber-300/90 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">Click 2&times; = Double</span>
@@ -344,6 +356,15 @@
               Right &#8625;
             </button>
           </div>
+        </div>
+
+        <!-- Option B: Slam the Brakes (-3 Speed, 1 AP Next Turn) -->
+        <div class="mb-3">
+          <button id="slamBrakesBtn" type="button"
+            class="w-full py-2 px-2 rounded-xl border border-red-500/60 bg-red-950/60 hover:bg-red-900/70 text-red-200 font-extrabold text-[11px] tracking-wide transition flex items-center justify-center gap-1.5">
+            <span>🛑 Slam Brakes (-3)</span>
+            <span class="font-mono-tech text-[9px] text-amber-300 bg-slate-950/70 border border-amber-400/40 px-1.5 py-0.5 rounded">-1 AP Next Turn</span>
+          </button>
         </div>
 
         <!-- Commit Move Button -->
@@ -532,9 +553,10 @@
       </div>
       <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
         <li><strong>Checkpoint Gates (No Corner-Cutting):</strong> Each track has <strong>3 visible Checkpoint Gates</strong> (<strong>1 &rarr; 2 &rarr; 3</strong>) across the road. Your next required gate glows bright amber on the track. You must pass through all 3 gates in order before crossing the checkered Finish Line counts!</li>
-        <li><strong>2 Action Points (AP) Per Turn:</strong> Spend exactly <strong>2 AP</strong> each turn across Throttle (<em>Brake -1, Coast 0, Accel +1</em>) and Steering (<em>Left -1, Straight 0, Right +1</em>). Click the same button twice to perform a double move: <strong>Double Accel (+2)</strong>, <strong>Double Brake (-2)</strong>, <strong>Double Left (-2)</strong>, or <strong>Double Right (+2)</strong>!</li>
-        <li><strong>Live Move Preview:</strong> As you spend AP, a dotted line and translucent ghost car show where your car will land and which direction it will face. Cyan means on-track, amber means off-track, and red means blocked or out of bounds.</li>
-        <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center to <em>0 (Straight)</em> and your car automatically aligns with the direction of the road.</li>
+        <li><strong>2 Action Points (AP) Per Turn:</strong> Spend exactly <strong>2 AP</strong> each turn across Throttle (<em>Brake -1, Coast 0, Accel +1</em>) and Steering (<em>Left -1, Straight 0, Right +1</em>). Click the same button twice for a double move (<strong>Double Accel +2, Double Brake -2, Double Left -2, Double Right +2</strong>).</li>
+        <li><strong>Slam the Brakes (-3):</strong> An emergency maneuver that uses your whole turn to drop speed by <strong>-3</strong> straight ahead. In exchange, you only have <strong>1 AP</strong> available on your next turn.</li>
+        <li><strong>Live Move Preview:</strong> As you spend AP (or toggle Slam Brakes), a dotted line and translucent ghost car show where you will land. Cyan means on-track, amber means off-track, and red means blocked or out of bounds.</li>
+        <li><strong>Track-Aligned Steering:</strong> <em>Left / Right</em> shifts you sideways relative to your car's current heading <strong>for that turn only</strong>. After every move, your wheels re-center and your car aligns with the road.</li>
         <li><strong>AI Difficulty:</strong> <em>Easy AI</em> is limited to the 9 standard moves (no double AP). <em>Normal AI</em> can use all 13 moves including double throttle and double steering.</li>
         <li><strong>Online Multiplayer (Up to 10P):</strong> Simultaneous round submission with a 30-second clock. At 20 seconds, the Host can override unsubmitted players (they coast straight). At 30 seconds, the round auto-resolves.</li>
         <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass costs <strong>2 turns</strong>. After the second skipped turn, your car recovers to the nearest open road square <strong>just before your current Checkpoint Gate</strong> at <strong>velocity (0, 0)</strong>.</li>
@@ -778,7 +800,6 @@
         return out;
       }
 
-      // Build rasterized road grid + 3 visible perpendicular checkpoint gates
       function buildTrack(key) {
         const def = TRACK_DEFS[key];
         const centerline = sampleClosedSpline(def.controlPoints, 16);
@@ -830,7 +851,6 @@
           }
         }
 
-        // 3 visible Checkpoint Gates across the road (at 25%, 50%, 75% of the lap)
         const checkpoints = [];
         for (let g = 1; g <= 3; g++) {
           const idx = Math.floor((g / 4) * ordered.length);
@@ -840,7 +860,6 @@
           const tx = next.x - prev.x;
           const ty = next.y - prev.y;
           const tLen = Math.hypot(tx, ty) || 1;
-          // Unit normal perpendicular to road tangent
           const nx = -ty / tLen;
           const ny = tx / tLen;
           const span = def.halfWidth + 0.55;
@@ -906,9 +925,18 @@
         right:    { label: 'Right (↱)',     kind: 'steer',    val: 1 }
       };
       let selectedActions = [];
+      let slamBrakesSelected = false;
       let cars = [];
 
+      function getCurrentPlayerMaxAp() {
+        const p = net.mode === 'online' ? cars[net.mySlot] : cars[0];
+        return (p && p.nextTurnAp === 1) ? 1 : 2;
+      }
+
       function getNetActionDelta(actions = selectedActions) {
+        if (slamBrakesSelected) {
+          return { throttle: -3, steer: 0, slamBrakes: true };
+        }
         let throttle = 0;
         let steer = 0;
         for (const key of actions) {
@@ -917,7 +945,7 @@
           if (meta.kind === 'throttle') throttle += meta.val;
           else steer += meta.val;
         }
-        return { throttle, steer };
+        return { throttle, steer, slamBrakes: false };
       }
 
       // ============================================================
@@ -956,10 +984,11 @@
             speed: 0,
             trail: [{ x: gridSlots[0].x, y: gridSlots[0].y }],
             lap: 1,
-            nextCheckpoint: 0, // 0=CP1, 1=CP2, 2=CP3, 3=Finish Line
+            nextCheckpoint: 0,
             totalProgress: 0,
             skipNextTurn: false,
             skipTurnsRemaining: 0,
+            nextTurnAp: 2,
             status: 'OK',
             finishedTurn: null,
             finishX: null
@@ -990,6 +1019,7 @@
             totalProgress: 0,
             skipNextTurn: false,
             skipTurnsRemaining: 0,
+            nextTurnAp: 2,
             status: 'OK',
             finishedTurn: null,
             finishX: null
@@ -1039,6 +1069,7 @@
             totalProgress: 0,
             skipNextTurn: false,
             skipTurnsRemaining: 0,
+            nextTurnAp: 2,
             status: 'OK',
             finishedTurn: null,
             finishX: null
@@ -1080,7 +1111,6 @@
         return bestIdx;
       }
 
-      // Recover to nearest open road square AT OR BEFORE the car's current target gate
       function findNearestRoadCell(x, y, excludeId, maxSplineIdx = null) {
         let bestUnoccupied = null;
         let bestUnoccupiedDist = Infinity;
@@ -1117,7 +1147,6 @@
           return `${car.name} skipped turn — off track (${car.skipTurnsRemaining} recovery turn left).`;
         }
 
-        // Enforce recovering strictly before the unpassed checkpoint gate
         let maxSplineIdx = null;
         if (car.nextCheckpoint < track.checkpoints.length) {
           maxSplineIdx = Math.max(0, track.checkpoints[car.nextCheckpoint].splineIdx - 2);
@@ -1128,6 +1157,7 @@
         car.vx = 0;
         car.vy = 0;
         car.speed = 0;
+        car.nextTurnAp = 2;
         const h = trackHeadingAt(car.x, car.y, car.fx, car.fy);
         car.fx = h.fx;
         car.fy = h.fy;
@@ -1187,7 +1217,6 @@
         return { vx: nvx, vy: nvy, speed: newSpeed };
       }
 
-      // Check if movement segment (x1,y1)->(x2,y2) passes through gate segment (ax,ay)->(bx,by)
       function segmentsIntersect(x1, y1, x2, y2, ax, ay, bx, by) {
         const orient = (px, py, qx, qy, rx, ry) => (qy - py) * (rx - qx) - (qx - px) * (ry - qy);
         const d1 = orient(x1, y1, x2, y2, ax, ay);
@@ -1212,7 +1241,6 @@
 
         const cpCount = track.checkpoints.length;
 
-        // Require crossing each visible gate IN ORDER (CP 1 -> CP 2 -> CP 3)
         let advanced = true;
         while (advanced && car.nextCheckpoint < cpCount) {
           advanced = false;
@@ -1231,7 +1259,6 @@
           }
         }
 
-        // Only allow crossing the Finish Line once ALL 3 checkpoint gates are cleared
         if (car.nextCheckpoint >= cpCount) {
           const crossedX = prevX < track.startX && car.x >= track.startX;
           let yAtLine = car.y;
@@ -1255,7 +1282,6 @@
           }
         }
 
-        // Standings progress synced directly to visible Checkpoint Gates
         const target = car.nextCheckpoint < cpCount
           ? track.checkpoints[car.nextCheckpoint]
           : { x: track.startX, y: track.startY };
@@ -1277,7 +1303,6 @@
           candidates.push([2, 0], [-2, 0], [0, -2], [0, 2]);
         }
 
-        // Steer along centerline toward the next checkpoint gate
         const cl = track.centerline;
         const curIdx = getNearestSplineIdx(aiCar.x, aiCar.y);
         const targetIdxNow = (curIdx + 12) % cl.length;
@@ -1549,11 +1574,11 @@
           }
 
           const move = chooseAIMove(aiCar);
-          executeSingleCarMove(aiCar, move.next);
+          executeSingleCarMove(aiCar, move.next, false);
         }, 460);
       }
 
-      function executeSingleCarMove(car, next) {
+      function executeSingleCarMove(car, next, usedSlamBrakes = false) {
         const startX = car.x;
         const startY = car.y;
         const endX = startX + next.vx;
@@ -1590,6 +1615,8 @@
             car.vx = next.vx;
             car.vy = next.vy;
             car.speed = next.speed;
+            // Option B: Slam the Brakes leaves 1 AP on the car's next turn
+            car.nextTurnAp = usedSlamBrakes ? 1 : 2;
 
             if (isInBounds(endX, endY)) {
               const h = trackHeadingAt(endX, endY, car.fx, car.fy);
@@ -1601,6 +1628,7 @@
               if (!isOnRoad(endX, endY)) {
                 car.skipNextTurn = true;
                 car.skipTurnsRemaining = 2;
+                car.nextTurnAp = 2;
                 car.status = 'SKIP';
                 if (car.isPlayer) triggerOffTrackFX();
               } else {
@@ -1629,6 +1657,8 @@
             logMsg = `${car.name} crashed off the grid!`;
           } else if (car.status === 'SKIP') {
             logMsg = `${car.name} went off track at (${car.x}, ${car.y}) — loses 2 turns!`;
+          } else if (usedSlamBrakes) {
+            logMsg = `${car.name} slammed the brakes (-3)! Only 1 AP next turn.`;
           } else if (stayedParked) {
             logMsg = `${car.name} stayed parked at (${car.x}, ${car.y}) • Speed 0.`;
           } else {
@@ -1668,12 +1698,13 @@
           return;
         }
 
-        if (selectedActions.length < 2) {
-          updateUI(`Spend ${2 - selectedActions.length} more AP before committing!`);
+        const maxAp = getCurrentPlayerMaxAp();
+        if (!slamBrakesSelected && selectedActions.length < maxAp) {
+          updateUI(`Spend ${maxAp - selectedActions.length} more AP before committing!`);
           return;
         }
 
-        const { throttle, steer } = getNetActionDelta(selectedActions);
+        const { throttle, steer, slamBrakes } = getNetActionDelta(selectedActions);
         const next = computeNewVelocity(activeCar, throttle, steer);
         const targetX = activeCar.x + next.vx;
         const targetY = activeCar.y + next.vy;
@@ -1683,25 +1714,29 @@
           triggerOffTrackFX();
           const bn = document.getElementById('blockedNotice');
           document.getElementById('blockedMsg').textContent =
-            `(${targetX}, ${targetY}) is occupied by ${blocker.name}. Click Clear and adjust your 2 AP!`;
+            `(${targetX}, ${targetY}) is occupied by ${blocker.name}. Click Clear and adjust your move!`;
           bn.classList.remove('hidden');
           updateUI(`Blocked by ${blocker.name} at (${targetX}, ${targetY})!`);
           return;
         }
 
         selectedActions = [];
+        slamBrakesSelected = false;
         syncButtonStyles();
 
-        executeSingleCarMove(activeCar, next);
+        executeSingleCarMove(activeCar, next, slamBrakes);
       }
 
       // ============================================================
       // UI RENDERING
       // ============================================================
       function syncButtonStyles() {
+        const maxAp = getCurrentPlayerMaxAp();
         const counts = {};
-        for (const key of selectedActions) {
-          counts[key] = (counts[key] || 0) + 1;
+        if (!slamBrakesSelected) {
+          for (const key of selectedActions) {
+            counts[key] = (counts[key] || 0) + 1;
+          }
         }
 
         document.querySelectorAll('.ap-btn').forEach(btn => {
@@ -1718,21 +1753,60 @@
             : '';
         });
 
-        const apCounter = document.getElementById('apCounter');
-        if (apCounter) {
-          apCounter.textContent = `${selectedActions.length} / 2 AP`;
+        const slamBtn = document.getElementById('slamBrakesBtn');
+        if (slamBtn) {
+          slamBtn.classList.toggle('btn-slam-active', slamBrakesSelected);
         }
 
-        for (let i = 0; i < 2; i++) {
-          const slotEl = document.getElementById(`apSlot${i}`);
-          if (!slotEl) continue;
-          const key = selectedActions[i];
-          if (key && ACTION_META[key]) {
-            slotEl.textContent = `AP ${i + 1}: ${ACTION_META[key].label}`;
-            slotEl.className = 'text-center py-1.5 px-2 rounded-lg border border-sky-400/60 bg-sky-500/15 text-sky-200 font-bold';
+        const apCounter = document.getElementById('apCounter');
+        if (apCounter) {
+          if (slamBrakesSelected) {
+            apCounter.textContent = 'SLAM (-3)';
+            apCounter.className = 'font-mono-tech text-[11px] font-bold text-red-200 bg-red-600/30 border border-red-400/70 px-2 py-0.5 rounded-lg';
           } else {
-            slotEl.textContent = `AP ${i + 1}: Empty`;
-            slotEl.className = 'text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500';
+            apCounter.textContent = `${selectedActions.length} / ${maxAp} AP`;
+            apCounter.className = maxAp === 1
+              ? 'font-mono-tech text-[11px] font-bold text-amber-300 bg-amber-500/20 border border-amber-400/60 px-2 py-0.5 rounded-lg'
+              : 'font-mono-tech text-[11px] font-bold text-sky-300 bg-sky-500/15 border border-sky-400/40 px-2 py-0.5 rounded-lg';
+          }
+        }
+
+        const slot0 = document.getElementById('apSlot0');
+        const slot1 = document.getElementById('apSlot1');
+        if (slamBrakesSelected) {
+          if (slot0) {
+            slot0.textContent = 'SLAM: Brake -3';
+            slot0.className = 'text-center py-1.5 px-2 rounded-lg border border-red-400/70 bg-red-500/20 text-red-200 font-bold';
+          }
+          if (slot1) {
+            slot1.textContent = 'Next: 1 AP Only';
+            slot1.className = 'text-center py-1.5 px-2 rounded-lg border border-amber-400/60 bg-amber-500/15 text-amber-200 font-bold';
+          }
+        } else {
+          if (slot0) {
+            const key = selectedActions[0];
+            if (key && ACTION_META[key]) {
+              slot0.textContent = `AP 1: ${ACTION_META[key].label}`;
+              slot0.className = 'text-center py-1.5 px-2 rounded-lg border border-sky-400/60 bg-sky-500/15 text-sky-200 font-bold';
+            } else {
+              slot0.textContent = 'AP 1: Empty';
+              slot0.className = 'text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500';
+            }
+          }
+          if (slot1) {
+            if (maxAp === 1) {
+              slot1.textContent = 'LOCKED (-1 AP)';
+              slot1.className = 'text-center py-1.5 px-2 rounded-lg border border-red-500/40 bg-red-950/50 text-red-300/80 font-bold';
+            } else {
+              const key = selectedActions[1];
+              if (key && ACTION_META[key]) {
+                slot1.textContent = `AP 2: ${ACTION_META[key].label}`;
+                slot1.className = 'text-center py-1.5 px-2 rounded-lg border border-sky-400/60 bg-sky-500/15 text-sky-200 font-bold';
+              } else {
+                slot1.textContent = 'AP 2: Empty';
+                slot1.className = 'text-center py-1.5 px-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/80 text-slate-500';
+              }
+            }
           }
         }
 
@@ -1741,7 +1815,9 @@
           const { throttle, steer } = getNetActionDelta(selectedActions);
           const tStr = throttle > 0 ? `+${throttle}` : `${throttle}`;
           const sStr = steer > 0 ? `+${steer}` : `${steer}`;
-          netEl.textContent = `Net: ΔSpeed ${tStr} • ΔSteer ${sStr}`;
+          netEl.textContent = slamBrakesSelected
+            ? 'Net: ΔSpeed -3 • ΔSteer 0 (1 AP next turn)'
+            : `Net: ΔSpeed ${tStr} • ΔSteer ${sStr}`;
         }
       }
 
@@ -1760,6 +1836,8 @@
         const player = isOnline ? (cars[net.mySlot] || cars[0]) : cars[0];
         const activeCar = isOnline ? player : cars[activeCarIdx];
         if (!player) return;
+
+        const maxAp = getCurrentPlayerMaxAp();
 
         document.getElementById('lapBadge').textContent = `Lap ${player.lap}/${totalLaps}`;
         document.getElementById('turnBadge').textContent = isOnline ? `Round ${turnNumber}` : `Turn ${turnNumber}`;
@@ -1797,9 +1875,9 @@
         } else if (isOnline) {
           const locked = net.submittedTurn === turnNumber;
           if (finalRoundActive) {
-            activeTurnText.textContent = locked ? 'FINAL ROUND • Locked In' : 'FINAL ROUND • Submit 2 AP';
+            activeTurnText.textContent = locked ? 'FINAL ROUND • Locked In' : `FINAL ROUND • Submit ${maxAp} AP`;
           } else {
-            activeTurnText.textContent = locked ? 'Locked In — Waiting...' : 'Pick 2 AP Simultaneously';
+            activeTurnText.textContent = locked ? 'Locked In — Waiting...' : `Pick ${maxAp} AP Simultaneously`;
           }
         } else if (finalRoundActive && activeCar) {
           activeTurnText.textContent = `FINAL ROUND • ${activeCar.isPlayer ? 'Your Turn' : activeCar.name + "'s Turn..."}`;
@@ -1815,6 +1893,7 @@
           if (c.status === 'SKIP') badgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
           if (c.status === 'CRASHED') badgeClass = 'bg-red-500/20 text-red-300 border-red-500/40';
           if (c.status === 'FINISHED') badgeClass = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+          const apTag = (c.status === 'OK' && c.nextTurnAp === 1) ? ' • 1AP' : '';
           return `
             <div class="flex items-center justify-between bg-slate-800/70 border border-slate-700 rounded-xl px-2.5 py-1.5 text-[11px]">
               <div class="flex items-center gap-2 font-semibold text-slate-100">
@@ -1823,7 +1902,7 @@
                 <span>${c.name}</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <span class="font-mono-tech text-[10px] text-amber-300/90">${getNextGateLabel(c)}</span>
+                <span class="font-mono-tech text-[10px] text-amber-300/90">${getNextGateLabel(c)}${apTag}</span>
                 <span class="font-mono-tech text-[9px] font-bold px-1.5 py-0.5 rounded border ${badgeClass}">${c.status}</span>
               </div>
             </div>
@@ -1850,9 +1929,20 @@
             : `Final recovery turn — returning before ${getNextGateLabel(player)} at Speed 0!`;
         }
 
+        const apPenaltyEl = document.getElementById('apPenaltyNotice');
+        if (apPenaltyEl) {
+          apPenaltyEl.classList.toggle('hidden', !(isPlayerTurn && !playerSkipping && maxAp === 1));
+        }
+
+        const slamBtn = document.getElementById('slamBrakesBtn');
+        if (slamBtn) {
+          slamBtn.disabled = !isPlayerTurn || playerSkipping;
+          slamBtn.style.opacity = slamBtn.disabled ? '0.45' : '';
+        }
+
         const commitBtn = document.getElementById('commitBtn');
-        const hasFullAP = selectedActions.length === 2;
-        commitBtn.disabled = !isPlayerTurn || (!playerSkipping && !hasFullAP);
+        const hasFullMove = slamBrakesSelected || selectedActions.length === maxAp;
+        commitBtn.disabled = !isPlayerTurn || (!playerSkipping && !hasFullMove);
         if (gameOver) {
           commitBtn.textContent = 'Race Over';
         } else if (isOnline && alreadyLocked) {
@@ -1862,8 +1952,10 @@
         } else if (playerSkipping) {
           const left = player.skipTurnsRemaining > 0 ? player.skipTurnsRemaining : 2;
           commitBtn.textContent = `Skip Turn (${left} left)`;
-        } else if (!hasFullAP) {
-          const need = 2 - selectedActions.length;
+        } else if (slamBrakesSelected) {
+          commitBtn.textContent = isOnline ? 'Lock In Slam Brakes' : 'Commit Slam Brakes';
+        } else if (!hasFullMove) {
+          const need = maxAp - selectedActions.length;
           commitBtn.textContent = `Spend ${need} More AP`;
         } else {
           commitBtn.textContent = isOnline ? 'Lock In Move' : 'Commit Move';
@@ -1957,7 +2049,7 @@
         ctx.stroke();
         ctx.restore();
 
-        // 4b. 3 Visible Checkpoint Gates (CP 1, CP 2, CP 3)
+        // 4b. 3 Visible Checkpoint Gates
         const myCar = net.mode === 'online' ? cars[net.mySlot] : cars[0];
         const myNextCp = myCar ? myCar.nextCheckpoint : 0;
 
@@ -1999,7 +2091,6 @@
           ctx.stroke();
           ctx.setLineDash([]);
 
-          // Numbered gate badge
           const rBadge = Math.max(9, Math.min(cw, ch) * 0.45);
           ctx.fillStyle = isNext ? '#f59e0b' : (isCleared ? '#059669' : '#334155');
           ctx.strokeStyle = isNext ? '#fef08a' : '#e2e8f0';
@@ -2017,7 +2108,7 @@
           ctx.restore();
         });
 
-        // 5. Checkered Start / Finish Line at 12 o'clock ONLY
+        // 5. Checkered Start / Finish Line
         const sfX = track.startX * cw;
         const finishReady = !gameOver && myCar && myCar.status !== 'FINISHED' && myNextCp >= track.checkpoints.length;
         for (let r = 0; r < ROWS; r++) {
@@ -2104,7 +2195,7 @@
           const blocked = inBounds && getOccupyingCar(gx, gy, activePlayer.id);
           const onRoad = inBounds && isOnRoad(gx, gy);
 
-          let previewColor = '#38bdf8';
+          let previewColor = slamBrakesSelected ? '#f87171' : '#38bdf8';
           if (!inBounds || blocked) {
             previewColor = '#ef4444';
           } else if (!onRoad) {
@@ -2131,16 +2222,16 @@
             ctx.translate(toPx, toPy);
             ctx.rotate(gAngle);
 
-            ctx.globalAlpha = 0.4;
+            ctx.globalAlpha = 0.45;
             ctx.fillStyle = previewColor;
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = slamBrakesSelected ? '#fde047' : '#ffffff';
+            ctx.lineWidth = 1.8;
             ctx.beginPath();
             ctx.roundRect(-gLen / 2, -gWid / 2, gLen, gWid, 4);
             ctx.fill();
             ctx.stroke();
 
-            ctx.globalAlpha = 0.75;
+            ctx.globalAlpha = 0.8;
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             ctx.moveTo(gLen * 0.34, 0);
@@ -2275,6 +2366,7 @@
               gameOver = false;
               finalRoundActive = false;
               selectedActions = [];
+              slamBrakesSelected = false;
 
               document.getElementById('mainMenuModal').classList.add('hidden');
               document.getElementById('overlayModal').classList.add('hidden');
@@ -2471,20 +2563,22 @@
           await autoSubmitIfSkipping();
           return;
         }
-        if (selectedActions.length < 2) {
-          updateUI(`Spend ${2 - selectedActions.length} more AP before locking in!`);
+        const maxAp = getCurrentPlayerMaxAp();
+        if (!slamBrakesSelected && selectedActions.length < maxAp) {
+          updateUI(`Spend ${maxAp - selectedActions.length} more AP before locking in!`);
           return;
         }
 
-        const { throttle, steer } = getNetActionDelta(selectedActions);
+        const { throttle, steer, slamBrakes } = getNetActionDelta(selectedActions);
         net.submittedTurn = turnNumber;
         selectedActions = [];
+        slamBrakesSelected = false;
         syncButtonStyles();
-        updateUI('Locked in! Waiting for other racers...');
+        updateUI(slamBrakes ? 'Locked in Slam Brakes (-3)! Waiting...' : 'Locked in! Waiting for other racers...');
         draw(1);
 
         try {
-          await fbPut(`moves/${turnNumber}/${net.mySlot}`, { throttle, steer });
+          await fbPut(`moves/${turnNumber}/${net.mySlot}`, { throttle, steer, slamBrakes });
         } catch (e) {
           net.submittedTurn = 0;
           updateUI('Network error — please try locking in again.');
@@ -2517,10 +2611,12 @@
           }
           const t = raw ? (raw.throttle || 0) : 0;
           const s = raw ? (raw.steer || 0) : 0;
+          const slam = Boolean(raw && raw.slamBrakes);
           const next = computeNewVelocity(car, t, s);
           return {
             car,
             skipped: false,
+            slamBrakes: slam,
             prevX: car.x,
             prevY: car.y,
             targetX: car.x + next.vx,
@@ -2557,6 +2653,7 @@
           c.vx = p.next.vx;
           c.vy = p.next.vy;
           c.speed = p.next.speed;
+          c.nextTurnAp = p.slamBrakes ? 1 : 2;
 
           if (isInBounds(c.x, c.y)) {
             const h = trackHeadingAt(c.x, c.y, c.fx, c.fy);
@@ -2568,6 +2665,7 @@
             if (!isOnRoad(c.x, c.y)) {
               c.skipNextTurn = true;
               c.skipTurnsRemaining = 2;
+              c.nextTurnAp = 2;
               c.status = 'SKIP';
               if (c.isPlayer) triggerOffTrackFX();
             } else {
@@ -2604,7 +2702,8 @@
           fbPatch('meta', { turnNumber, roundStartedAt: net.roundStartedAt }).catch(() => {});
         }
         autoSubmitIfSkipping();
-        updateUI(`Round ${turnNumber} started! Pick 2 AP.`);
+        syncButtonStyles();
+        updateUI(`Round ${turnNumber} started! Pick ${getCurrentPlayerMaxAp()} AP.`);
         draw(1);
       }
 
@@ -2629,6 +2728,7 @@
         isAnimating = false;
         animState = null;
         selectedActions = [];
+        slamBrakesSelected = false;
 
         document.getElementById('overlayModal').classList.add('hidden');
         document.getElementById('blockedNotice').classList.add('hidden');
@@ -2665,7 +2765,10 @@
           const action = btn.dataset.action;
           if (!ACTION_META[action]) return;
 
-          if (selectedActions.length >= 2) {
+          const maxAp = getCurrentPlayerMaxAp();
+          slamBrakesSelected = false;
+
+          if (selectedActions.length >= maxAp) {
             selectedActions = [action];
           } else {
             selectedActions.push(action);
@@ -2678,11 +2781,24 @@
         });
       });
 
-      document.getElementById('clearApBtn').addEventListener('click', () => {
-        selectedActions = [];
+      document.getElementById('slamBrakesBtn').addEventListener('click', () => {
+        if (inMainMenu || gameOver || isAnimating) return;
+        slamBrakesSelected = !slamBrakesSelected;
+        if (slamBrakesSelected) {
+          selectedActions = [];
+        }
         document.getElementById('blockedNotice').classList.add('hidden');
         syncButtonStyles();
-        updateUI('AP cleared — pick 2 actions.');
+        updateUI(slamBrakesSelected ? 'Slam Brakes selected: -3 speed straight ahead, 1 AP next turn.' : 'Slam Brakes cancelled.');
+        draw(1);
+      });
+
+      document.getElementById('clearApBtn').addEventListener('click', () => {
+        selectedActions = [];
+        slamBrakesSelected = false;
+        document.getElementById('blockedNotice').classList.add('hidden');
+        syncButtonStyles();
+        updateUI(`AP cleared — pick ${getCurrentPlayerMaxAp()} action${getCurrentPlayerMaxAp() === 1 ? '' : 's'}.`);
         draw(1);
       });
 
