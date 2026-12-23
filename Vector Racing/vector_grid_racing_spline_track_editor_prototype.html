@@ -257,14 +257,20 @@
         </div>
       </div>
 
-      <!-- Export JSON (Matches TRACK_DEFS format with per-point widths) -->
+      <!-- Export / Import JSON (Matches TRACK_DEFS format with per-point widths) -->
       <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3.5 shadow-xl space-y-2">
-        <div class="flex items-center justify-between">
-          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Export Track Data</h2>
-          <button id="copyJsonBtn" type="button"
-            class="tool-btn bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-lg">
-            Copy JSON
-          </button>
+        <div class="flex items-center justify-between gap-1.5">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Track JSON</h2>
+          <div class="flex items-center gap-1.5">
+            <button id="openImportBtn" type="button"
+              class="tool-btn bg-amber-600 hover:bg-amber-500 text-slate-950 text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-lg">
+              Import
+            </button>
+            <button id="copyJsonBtn" type="button"
+              class="tool-btn bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-lg">
+              Copy JSON
+            </button>
+          </div>
         </div>
         <textarea id="exportBox" readonly rows="9"
           class="w-full font-mono-tech text-[10px] leading-relaxed bg-slate-950 border border-slate-700 text-cyan-200 rounded-xl p-2 focus:outline-none resize-none"></textarea>
@@ -275,6 +281,33 @@
 
     </aside>
   </main>
+
+  <!-- Import JSON Modal -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-600 rounded-2xl shadow-2xl max-w-lg w-full p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-white">Import Track JSON</h3>
+        <button id="closeImportBtn" type="button"
+          class="tool-btn text-slate-400 hover:text-white text-lg font-bold leading-none px-1">&times;</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Paste the exported JSON from a previous build below. This will load its control points, road widths, color theme, manual block edits, and gate overrides.
+      </p>
+      <textarea id="importTextarea" rows="10" placeholder='{"name": "My Custom Track", "controlPoints": [[22, 2, 2.7], ...]}'
+        class="w-full font-mono-tech text-[11px] leading-relaxed bg-slate-950 border border-slate-700 text-cyan-200 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"></textarea>
+      <div id="importError" class="hidden text-xs font-semibold text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-2.5 py-1.5"></div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="cancelImportBtn" type="button"
+          class="tool-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold rounded-xl px-3 py-2">
+          Cancel
+        </button>
+        <button id="confirmImportBtn" type="button"
+          class="tool-btn bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl px-4 py-2 shadow-lg">
+          Load Track
+        </button>
+      </div>
+    </div>
+  </div>
 
   <script>
     (() => {
@@ -562,7 +595,12 @@
           }
 
           // Option C: Build Road-Only BFS distance fields with wall-clearance cost
-          // Tiles touching grass cost 1.5 instead of 1.0 so the shortest path favors center lanes
+          const totalSamples = centerline.length;
+          const splineDistWrapped = (a, b) => {
+            const d = Math.abs(a - b);
+            return Math.min(d, totalSamples - d);
+          };
+
           const buildBfs = (seeds) => {
             const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(999));
             const queue = [];
@@ -577,10 +615,12 @@
             while (head < queue.length) {
               const [r, c] = queue[head++];
               const baseD = dist[r][c];
+              const baseIdx = splineIdxField[r][c];
               for (const [dr, dc] of dirs) {
                 const nr = r + dr;
                 const nc = c + dc;
                 if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && road[nr][nc]) {
+                  if (splineDistWrapped(baseIdx, splineIdxField[nr][nc]) > 20) continue;
                   const stepCost = touchesGrass(nr, nc) ? 1.5 : 1.0;
                   const nextD = baseD + stepCost;
                   if (nextD < dist[nr][nc] - 1e-6) {
@@ -727,7 +767,6 @@
           for (let c = 0; c < COLS; c++) {
             if (!isOnRoad(c, r)) continue;
             if (maxSplineIdx !== null && splineIdxField[r][c] > maxSplineIdx) continue;
-            // Bias recovery slightly toward the road center instead of the grass edge
             const score = Math.hypot(c - x, r - y) + distField[r][c] * 0.85;
             if (score < bestScore) {
               bestScore = score;
@@ -740,10 +779,8 @@
 
       function getCandidatesForAp(apAvailable) {
         if (apAvailable === 1) {
-          // 5 single-AP recovery moves (plus no forced chaining to keep emergency feel)
           return [[-1, 0], [0, 0], [1, 0], [0, -1], [0, 1]];
         }
-        // Full 13 normal moves + Slam Brakes [-3, 0] = 14 moves
         return [
           [-1, -1], [-1, 0], [-1, 1],
           [0, -1],  [0, 0],  [0, 1],
@@ -761,33 +798,33 @@
         const onRoad = isOnRoad(nx, ny);
         const cutGrass = onRoad && doesLineCrossGrass(state.x, state.y, nx, ny);
 
-        // Option C: Use Road-Only BFS distance to the active gate when available
         const bfsIdx = Math.min(state.nextCheckpoint, gateBfsFields.length - 1);
         const bfs = gateBfsFields[bfsIdx];
-        let bfsDist = 999;
-        if (bfs && onRoad) {
-          bfsDist = bfs[ny][nx];
-        }
+        const curIn = isInBounds(state.x, state.y) && isOnRoad(state.x, state.y);
+        const curBfs = (bfs && curIn) ? bfs[state.y][state.x] : 999;
 
         let score = 0;
-        if (bfs && onRoad && bfsDist < 999) {
-          score = -bfsDist * 2.1;
+        if (!onRoad) {
+          // Never let grass outscore staying on the road:
+          // anchor from current BFS distance (if available) + steep penalty
+          if (curBfs < 999) {
+            score = -curBfs * 2.1 - 50;
+          } else {
+            const curIdx = getNearestSplineIdx(state.x, state.y);
+            const ptNow = centerline[(curIdx + 12) % centerline.length];
+            score = -Math.hypot(nx - ptNow.x, ny - ptNow.y) * 1.3 - 50;
+          }
+        } else if (bfs && bfs[ny][nx] < 999) {
+          score = -bfs[ny][nx] * 2.1;
+          score -= distField[ny][nx] * 1.3;
+          if (cutGrass) score -= 35;
         } else {
-          // Fallback to spline lookahead when off-road or unreachable
           const curIdx = getNearestSplineIdx(state.x, state.y);
           const ptNow = centerline[(curIdx + 12) % centerline.length];
           const ptAhead = centerline[(curIdx + 22) % centerline.length];
           score = -Math.hypot(nx - ptNow.x, ny - ptNow.y) * 1.3 - Math.hypot(nx - ptAhead.x, ny - ptAhead.y) * 0.6;
-        }
-
-        if (!onRoad) {
-          score -= 18;
-        } else {
-          // Boosted centerline preference so the AI stays centered instead of hugging grass
           score -= distField[ny][nx] * 1.3;
-          if (cutGrass) {
-            score -= 12;
-          }
+          if (cutGrass) score -= 35;
         }
 
         if (next.speed === 0 && steer === 0) score -= 10;
@@ -797,7 +834,6 @@
           score -= (next.speed - 4) * 1.5;
         }
 
-        // Small tie-breaker so Slam Brakes stays a true emergency maneuver
         if (usedSlamBrakes) score -= 0.5;
         return score;
       }
@@ -829,7 +865,6 @@
             nextTurnAp: usedSlam1 ? 1 : 2
           };
 
-          // 2-ply lookahead (deterministic — no Math.random jitter)
           const t2Candidates = getCandidatesForAp(tempState.nextTurnAp);
           let bestScore2 = -Infinity;
           for (const [t2, s2] of t2Candidates) {
@@ -947,7 +982,6 @@
           const prevX = aiCar.x;
           const prevY = aiCar.y;
 
-          // Handle off-track recovery
           if (aiCar.offTrack) {
             aiConsecutiveRecoveries += 1;
             if (aiConsecutiveRecoveries >= 3) {
@@ -1020,7 +1054,6 @@
             }
           }
 
-          // Advance Checkpoint Gates 1 -> 2 -> 3 (segment-based hit detection)
           let advanced = true;
           while (advanced && aiCar.nextCheckpoint < checkpoints.length) {
             advanced = false;
@@ -1036,7 +1069,6 @@
             }
           }
 
-          // Check Finish Line (back near Point #1 after clearing all 3 gates)
           if (aiCar.nextCheckpoint >= checkpoints.length) {
             const startPt = controlPoints[0];
             const distToFinish = distPointToSegmentLocal(startPt[0], startPt[1], prevX, prevY, aiCar.x, aiCar.y);
@@ -1068,12 +1100,24 @@
       }
 
       // ============================================================
-      // 4. UI UPDATES & STATUS
+      // 4. UI UPDATES, STATUS & SEASON SYNC
       // ============================================================
       function setStatus(msg, colorClass = 'text-emerald-300') {
         const el = document.getElementById('statusBanner');
         el.textContent = msg;
         el.className = `font-mono-tech text-[11px] font-bold ${colorClass}`;
+      }
+
+      function applySeasonUI(season) {
+        if (!SEASON_THEMES[season]) return;
+        currentSeason = season;
+        document.getElementById('seasonLabel').textContent = SEASON_THEMES[season].label;
+        document.querySelectorAll('.season-btn').forEach((b) => {
+          const s = b.dataset.season;
+          b.className = s === season
+            ? `tool-btn season-btn ${SEASON_THEMES[s].activeClass} text-[11px] font-bold rounded-xl py-1.5 px-2`
+            : 'tool-btn season-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold rounded-xl py-1.5 px-2';
+        });
       }
 
       function updateUI() {
@@ -1168,6 +1212,136 @@
         }
 
         document.getElementById('exportBox').value = JSON.stringify(exported, null, 2);
+      }
+
+      // ============================================================
+      // 4b. IMPORT TRACK JSON
+      // ============================================================
+      const importModal = document.getElementById('importModal');
+      const importTextarea = document.getElementById('importTextarea');
+      const importError = document.getElementById('importError');
+
+      function openImportModal() {
+        importError.classList.add('hidden');
+        importError.textContent = '';
+        importTextarea.value = '';
+        importModal.classList.remove('hidden');
+        importTextarea.focus();
+      }
+
+      function closeImportModal() {
+        importModal.classList.add('hidden');
+      }
+
+      function showImportError(msg) {
+        importError.textContent = msg;
+        importError.classList.remove('hidden');
+      }
+
+      function importTrackJson(rawText) {
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (err) {
+          showImportError('Invalid JSON syntax. Make sure you copied the entire { ... } block.');
+          return;
+        }
+
+        if (!data || typeof data !== 'object' || !Array.isArray(data.controlPoints)) {
+          showImportError('JSON must be an object containing a "controlPoints" array.');
+          return;
+        }
+
+        const parsedPoints = [];
+        const fallbackWidth = (typeof data.halfWidth === 'number' && !Number.isNaN(data.halfWidth))
+          ? Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, data.halfWidth))
+          : defaultHalfWidth;
+
+        for (let i = 0; i < data.controlPoints.length; i++) {
+          const p = data.controlPoints[i];
+          if (!Array.isArray(p) || p.length < 2) {
+            showImportError(`Invalid control point at index ${i}. Expected [x, y] or [x, y, halfWidth].`);
+            return;
+          }
+          const x = Number(p[0]);
+          const y = Number(p[1]);
+          if (Number.isNaN(x) || Number.isNaN(y)) {
+            showImportError(`Control point #${i + 1} has non-numeric coordinates.`);
+            return;
+          }
+          const wRaw = p.length >= 3 ? Number(p[2]) : fallbackWidth;
+          const w = Number.isNaN(wRaw) ? fallbackWidth : Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, wRaw));
+          const cx = Math.max(1, Math.min(COLS - 2, x));
+          const cy = Math.max(1, Math.min(ROWS - 2, y));
+          parsedPoints.push([cx, cy, w]);
+        }
+
+        if (parsedPoints.length < 3) {
+          showImportError('Please provide at least 3 control points to form a track loop.');
+          return;
+        }
+
+        stopAiTest(true);
+        hideAiResultBanner();
+
+        controlPoints = parsedPoints;
+        selectedIdx = -1;
+        selectedGateId = -1;
+
+        defaultHalfWidth = fallbackWidth;
+        if (typeof data.name === 'string' && data.name.trim()) {
+          trackName = data.name.trim().slice(0, 28);
+          document.getElementById('trackNameInput').value = trackName;
+        }
+        if (typeof data.theme === 'string' && SEASON_THEMES[data.theme]) {
+          applySeasonUI(data.theme);
+        }
+
+        // Restore manual block overrides
+        cellOverrides.clear();
+        if (Array.isArray(data.addedBlocks)) {
+          for (const pair of data.addedBlocks) {
+            if (Array.isArray(pair) && pair.length >= 2) {
+              const r = Number(pair[0]);
+              const c = Number(pair[1]);
+              if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+                cellOverrides.set(`${r},${c}`, true);
+              }
+            }
+          }
+        }
+        if (Array.isArray(data.removedBlocks)) {
+          for (const pair of data.removedBlocks) {
+            if (Array.isArray(pair) && pair.length >= 2) {
+              const r = Number(pair[0]);
+              const c = Number(pair[1]);
+              if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+                cellOverrides.set(`${r},${c}`, false);
+              }
+            }
+          }
+        }
+
+        // Restore custom gate overrides
+        delete gateOverrides[1];
+        delete gateOverrides[2];
+        delete gateOverrides[3];
+        if (data.gateOverrides && typeof data.gateOverrides === 'object') {
+          for (const g of [1, 2, 3]) {
+            const ov = data.gateOverrides[g] || data.gateOverrides[String(g)];
+            if (ov && typeof ov === 'object') {
+              const clean = {};
+              if (typeof ov.splineIdx === 'number' && !Number.isNaN(ov.splineIdx)) clean.splineIdx = Math.round(ov.splineIdx);
+              if (typeof ov.span === 'number' && !Number.isNaN(ov.span)) clean.span = Math.max(1.0, Math.min(6.0, ov.span));
+              if (typeof ov.angleDeg === 'number' && !Number.isNaN(ov.angleDeg)) clean.angleDeg = Math.max(-60, Math.min(60, Math.round(ov.angleDeg)));
+              if (Object.keys(clean).length > 0) gateOverrides[g] = clean;
+            }
+          }
+        }
+
+        closeImportModal();
+        setStatus(`Imported "${trackName}" (${controlPoints.length} pts)!`, 'text-emerald-300');
+        rebuildTrack();
       }
 
       // ============================================================
@@ -1375,7 +1549,6 @@
           const isHover = idx === hoverIdx;
 
           ctx.save();
-          // Subtle dashed radius ring around the selected dot to visualize its half-width
           if (isSelected) {
             ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
             ctx.lineWidth = 1.6;
@@ -1608,7 +1781,6 @@
           return;
         }
 
-        // Option 1: click near an existing segment to insert a new dot between neighbors
         const seg = findHitSegment(e.clientX, e.clientY);
         if (seg) {
           const pA = controlPoints[seg.idx];
@@ -1817,16 +1989,7 @@
         btn.addEventListener('click', () => {
           const season = btn.dataset.season;
           if (!SEASON_THEMES[season]) return;
-          currentSeason = season;
-
-          document.getElementById('seasonLabel').textContent = SEASON_THEMES[season].label;
-          document.querySelectorAll('.season-btn').forEach((b) => {
-            const s = b.dataset.season;
-            b.className = s === season
-              ? `tool-btn season-btn ${SEASON_THEMES[s].activeClass} text-[11px] font-bold rounded-xl py-1.5 px-2`
-              : 'tool-btn season-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold rounded-xl py-1.5 px-2';
-          });
-
+          applySeasonUI(season);
           setStatus(`Theme set to ${SEASON_THEMES[season].label}`, 'text-sky-300');
           updateUI();
           draw();
@@ -1880,6 +2043,16 @@
         } catch (err) {
           setStatus('Select & copy from box', 'text-amber-300');
         }
+      });
+
+      document.getElementById('openImportBtn').addEventListener('click', openImportModal);
+      document.getElementById('closeImportBtn').addEventListener('click', closeImportModal);
+      document.getElementById('cancelImportBtn').addEventListener('click', closeImportModal);
+      document.getElementById('confirmImportBtn').addEventListener('click', () => {
+        importTrackJson(importTextarea.value.trim());
+      });
+      importModal.addEventListener('click', (e) => {
+        if (e.target === importModal) closeImportModal();
       });
 
       window.addEventListener('resize', resizeCanvas);
