@@ -61,6 +61,10 @@
       <span id="pointCountBadge" class="font-mono-tech text-xs font-bold bg-slate-800 border border-slate-600 text-amber-300 px-2.5 py-1.5 rounded-xl">
         0 Points
       </span>
+      <button id="aiTestBtn" type="button" disabled
+        class="tool-btn bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 text-white text-xs font-extrabold rounded-xl px-3 py-2 shadow-lg">
+        &#9654; AI Test
+      </button>
       <button id="undoBtn" type="button"
         class="tool-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold rounded-xl px-3 py-2">
         Undo Last
@@ -83,7 +87,8 @@
     <section class="lg:col-span-9 bg-slate-900/90 border border-slate-700/80 rounded-2xl p-2.5 shadow-2xl">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-1.5 text-[11px]">
         <div class="flex flex-wrap items-center gap-3 text-slate-300">
-          <span><strong class="text-sky-300">Click</strong> empty grass/road to add dot</span>
+          <span><strong class="text-sky-300">Click</strong> empty space to append</span>
+          <span><strong class="text-emerald-300">Click line</strong> to insert between dots</span>
           <span><strong class="text-amber-300">Drag</strong> any dot to move</span>
           <span><strong class="text-rose-300">Double-click</strong> a dot to delete</span>
         </div>
@@ -92,6 +97,12 @@
 
       <div id="canvasWrapper" class="relative w-full aspect-[40/24] bg-slate-950 rounded-xl overflow-hidden">
         <canvas id="editorCanvas"></canvas>
+
+        <!-- AI Test Result Banner -->
+        <div id="aiResultBanner" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[92%] sm:max-w-lg w-auto rounded-2xl border-2 px-4 py-2.5 shadow-2xl backdrop-blur-md text-center">
+          <div id="aiResultTitle" class="text-xs sm:text-sm font-extrabold"></div>
+          <div id="aiResultDetail" class="text-[11px] sm:text-xs opacity-90 mt-0.5"></div>
+        </div>
       </div>
 
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
@@ -313,6 +324,8 @@
 
       let selectedIdx = -1;
       let hoverIdx = -1;
+      let hoverSegmentIdx = -1;
+      let hoverInsertPos = null;
       let dragIdx = -1;
       let pointerDownPos = { x: 0, y: 0 };
       let pointerMoved = false;
@@ -326,6 +339,20 @@
       let road = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
       let centerline = [];
       let checkpoints = [];
+
+      // Distance & spline index fields for AI pathfinding
+      let distField = Array.from({ length: ROWS }, () => Array(COLS).fill(99));
+      let splineIdxField = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+
+      // AI Auto-Test Mode state
+      const AI_TEST_DELAY_MS = 150;
+      const AI_TEST_TURN_CAP = 60;
+      let aiTesting = false;
+      let aiTestTimer = null;
+      let aiCar = null;
+      let aiTurnCount = 0;
+      let aiSlamCount = 0;
+      let aiConsecutiveRecoveries = 0;
 
       // ============================================================
       // 3. CLOSED CATMULL-ROM SPLINE (WITH PER-POINT HALF-WIDTH)
@@ -371,6 +398,8 @@
         road = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
         centerline = [];
         checkpoints = [];
+        distField = Array.from({ length: ROWS }, () => Array(COLS).fill(99));
+        splineIdxField = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
 
         if (controlPoints.length >= 3) {
           centerline = sampleClosedSpline(controlPoints, 14);
@@ -378,13 +407,21 @@
           // Rasterize road grid cells using per-point interpolated half-width
           for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
+              let minD = Infinity;
+              let closestIdx = 0;
+              let inside = false;
               for (let i = 0; i < centerline.length; i++) {
                 const pt = centerline[i];
-                if (Math.hypot(c - pt.x, r - pt.y) <= pt.w) {
-                  road[r][c] = true;
-                  break;
+                const d = Math.hypot(c - pt.x, r - pt.y);
+                if (d < minD) {
+                  minD = d;
+                  closestIdx = i;
                 }
+                if (d <= pt.w) inside = true;
               }
+              distField[r][c] = minD;
+              splineIdxField[r][c] = closestIdx;
+              if (inside) road[r][c] = true;
             }
           }
 
@@ -402,12 +439,16 @@
             const span = pt.w + 0.55;
             checkpoints.push({
               id: g,
+              splineIdx: idx,
               x: pt.x,
               y: pt.y,
+              nx,
+              ny,
               ax: pt.x - nx * span,
               ay: pt.y - ny * span,
               bx: pt.x + nx * span,
-              by: pt.y + ny * span
+              by: pt.y + ny * span,
+              hitSpan: pt.w + 1.15
             });
           }
         }
@@ -427,6 +468,412 @@
       }
 
       // ============================================================
+      // 3b. AI AUTO-TEST ENGINE (2-Ply Lookahead + Slam Brakes)
+      // ============================================================
+      function isInBounds(x, y) {
+        return x >= 0 && x < COLS && y >= 0 && y < ROWS;
+      }
+
+      function isOnRoad(x, y) {
+        return isInBounds(x, y) && road[y][x];
+      }
+
+      function snapToCompass(dx, dy) {
+        const len = Math.hypot(dx, dy);
+        if (len < 1e-6) return { fx: 1, fy: 0 };
+        let fx = Math.round(dx / len);
+        let fy = Math.round(dy / len);
+        if (fx === 0 && fy === 0) {
+          fx = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0;
+          fy = fx === 0 ? Math.sign(dy) : 0;
+        }
+        return { fx, fy };
+      }
+
+      function getNearestSplineIdx(x, y) {
+        if (isInBounds(Math.round(x), Math.round(y))) {
+          return splineIdxField[Math.round(y)][Math.round(x)];
+        }
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < centerline.length; i++) {
+          const d = Math.hypot(x - centerline[i].x, y - centerline[i].y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      }
+
+      function trackHeadingAt(x, y, fallbackFx = 1, fallbackFy = 0) {
+        if (!centerline || centerline.length === 0) return { fx: fallbackFx, fy: fallbackFy };
+        const bestIdx = getNearestSplineIdx(x, y);
+        const aheadIdx = (bestIdx + 6) % centerline.length;
+        return snapToCompass(
+          centerline[aheadIdx].x - centerline[bestIdx].x,
+          centerline[aheadIdx].y - centerline[bestIdx].y
+        );
+      }
+
+      function computeNewVelocity(state, throttle, steer) {
+        const newSpeed = Math.max(0, (state.speed || 0) + throttle);
+        const rx = -state.fy;
+        const ry = state.fx;
+        return {
+          vx: newSpeed * state.fx + steer * rx,
+          vy: newSpeed * state.fy + steer * ry,
+          speed: newSpeed
+        };
+      }
+
+      function segmentsIntersect(x1, y1, x2, y2, ax, ay, bx, by) {
+        const orient = (px, py, qx, qy, rx, ry) => (qy - py) * (rx - qx) - (qx - px) * (ry - qy);
+        const d1 = orient(x1, y1, x2, y2, ax, ay);
+        const d2 = orient(x1, y1, x2, y2, bx, by);
+        const d3 = orient(ax, ay, bx, by, x1, y1);
+        const d4 = orient(ax, ay, bx, by, x2, y2);
+        return ((d1 >= 0 && d2 <= 0) || (d1 <= 0 && d2 >= 0)) &&
+               ((d3 >= 0 && d4 <= 0) || (d3 <= 0 && d4 >= 0));
+      }
+
+      function distPointToSegmentLocal(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function getNextGateLabel(car) {
+        if (car.nextCheckpoint < checkpoints.length) return `Gate ${car.nextCheckpoint + 1}`;
+        return 'Finish';
+      }
+
+      function findNearestRoadCell(x, y, maxSplineIdx = null) {
+        let best = null;
+        let bestDist = Infinity;
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (!isOnRoad(c, r)) continue;
+            if (maxSplineIdx !== null && splineIdxField[r][c] > maxSplineIdx) continue;
+            const d = Math.hypot(c - x, r - y);
+            if (d < bestDist) {
+              bestDist = d;
+              best = { x: c, y: r };
+            }
+          }
+        }
+        return best || { x: Math.round(controlPoints[0][0]), y: Math.round(controlPoints[0][1]) };
+      }
+
+      function getCandidatesForAp(apAvailable) {
+        if (apAvailable === 1) {
+          // 5 single-AP recovery moves (plus no forced chaining to keep emergency feel)
+          return [[-1, 0], [0, 0], [1, 0], [0, -1], [0, 1]];
+        }
+        // Full 13 normal moves + Slam Brakes [-3, 0] = 14 moves
+        return [
+          [-1, -1], [-1, 0], [-1, 1],
+          [0, -1],  [0, 0],  [0, 1],
+          [1, -1],  [1, 0],  [1, 1],
+          [2, 0],   [-2, 0], [0, -2], [0, 2],
+          [-3, 0]
+        ];
+      }
+
+      function scoreCarMove(state, throttle, steer, next, usedSlamBrakes) {
+        const nx = state.x + next.vx;
+        const ny = state.y + next.vy;
+        if (!isInBounds(nx, ny)) return -9999;
+
+        const curIdx = getNearestSplineIdx(state.x, state.y);
+        const ptNow = centerline[(curIdx + 12) % centerline.length];
+        const ptAhead = centerline[(curIdx + 22) % centerline.length];
+        const startPt = controlPoints[0];
+        const gate = state.nextCheckpoint < checkpoints.length
+          ? checkpoints[state.nextCheckpoint]
+          : { x: startPt[0], y: startPt[1] };
+
+        const goalX = ptNow.x * 0.55 + ptAhead.x * 0.25 + gate.x * 0.2;
+        const goalY = ptNow.y * 0.55 + ptAhead.y * 0.25 + gate.y * 0.2;
+
+        const distToGoal = Math.hypot(nx - goalX, ny - goalY);
+        const distToNow = Math.hypot(nx - ptNow.x, ny - ptNow.y);
+        const onRoad = isOnRoad(nx, ny);
+
+        let score = -distToGoal * 1.4 - distToNow * 0.6;
+        if (!onRoad) {
+          score -= 18;
+        } else {
+          score -= distField[ny][nx] * 0.6;
+        }
+
+        if (next.speed === 0 && steer === 0) score -= 10;
+        if (next.speed >= 1 && next.speed <= 4) {
+          score += next.speed * 0.9 * 0.95;
+        } else if (next.speed > 4) {
+          score -= (next.speed - 4) * 1.5;
+        }
+
+        // Small tie-breaker so Slam Brakes stays a true emergency maneuver
+        if (usedSlamBrakes) score -= 0.5;
+        return score;
+      }
+
+      function chooseTestAIMove(car) {
+        const t1Candidates = getCandidatesForAp(car.nextTurnAp || 2);
+        let best = null;
+        let bestTotalScore = -Infinity;
+
+        for (const [t1, s1] of t1Candidates) {
+          const usedSlam1 = (t1 === -3);
+          const next1 = computeNewVelocity(car, t1, s1);
+          const nx1 = car.x + next1.vx;
+          const ny1 = car.y + next1.vy;
+          if (!isInBounds(nx1, ny1)) continue;
+
+          const score1 = scoreCarMove(car, t1, s1, next1, usedSlam1);
+          const h1 = trackHeadingAt(nx1, ny1, car.fx, car.fy);
+          const tempState = {
+            x: nx1,
+            y: ny1,
+            vx: next1.vx,
+            vy: next1.vy,
+            speed: next1.speed,
+            fx: h1.fx,
+            fy: h1.fy,
+            nextCheckpoint: car.nextCheckpoint,
+            nextTurnAp: usedSlam1 ? 1 : 2
+          };
+
+          // 2-ply lookahead (deterministic — no Math.random jitter)
+          const t2Candidates = getCandidatesForAp(tempState.nextTurnAp);
+          let bestScore2 = -Infinity;
+          for (const [t2, s2] of t2Candidates) {
+            const usedSlam2 = (t2 === -3);
+            const next2 = computeNewVelocity(tempState, t2, s2);
+            const nx2 = tempState.x + next2.vx;
+            const ny2 = tempState.y + next2.vy;
+            if (!isInBounds(nx2, ny2)) continue;
+            const s2Val = scoreCarMove(tempState, t2, s2, next2, usedSlam2);
+            if (s2Val > bestScore2) bestScore2 = s2Val;
+          }
+          if (bestScore2 === -Infinity) bestScore2 = -30;
+
+          const totalScore = score1 + 0.85 * bestScore2;
+          if (totalScore > bestTotalScore) {
+            bestTotalScore = totalScore;
+            best = { throttle: t1, steer: s1, next: next1, usedSlamBrakes: usedSlam1 };
+          }
+        }
+
+        if (best) return best;
+        const fallback = computeNewVelocity(car, -1, 0);
+        return { throttle: -1, steer: 0, next: fallback, usedSlamBrakes: false };
+      }
+
+      function hideAiResultBanner() {
+        document.getElementById('aiResultBanner').classList.add('hidden');
+      }
+
+      function showAiResultBanner(passed, title, detail) {
+        const banner = document.getElementById('aiResultBanner');
+        const titleEl = document.getElementById('aiResultTitle');
+        const detailEl = document.getElementById('aiResultDetail');
+        titleEl.textContent = title;
+        detailEl.textContent = detail;
+        banner.className = passed
+          ? 'absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[92%] sm:max-w-lg w-auto rounded-2xl border-2 border-emerald-400 bg-emerald-950/90 text-emerald-100 px-4 py-2.5 shadow-2xl backdrop-blur-md text-center'
+          : 'absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[92%] sm:max-w-lg w-auto rounded-2xl border-2 border-rose-400 bg-rose-950/90 text-rose-100 px-4 py-2.5 shadow-2xl backdrop-blur-md text-center';
+      }
+
+      function stopAiTest(clearCar = true) {
+        if (aiTestTimer) {
+          clearTimeout(aiTestTimer);
+          aiTestTimer = null;
+        }
+        aiTesting = false;
+        if (clearCar) aiCar = null;
+        const btn = document.getElementById('aiTestBtn');
+        btn.innerHTML = '&#9654; AI Test';
+        btn.className = 'tool-btn bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 text-white text-xs font-extrabold rounded-xl px-3 py-2 shadow-lg';
+        updateUI();
+        draw();
+      }
+
+      function startAiTest() {
+        if (controlPoints.length < 3 || centerline.length === 0) return;
+        stopAiTest(true);
+        hideAiResultBanner();
+
+        const startPt = controlPoints[0];
+        const sx = Math.round(startPt[0]);
+        const sy = Math.round(startPt[1]);
+        const h = trackHeadingAt(sx, sy, 1, 0);
+
+        aiCar = {
+          x: sx,
+          y: sy,
+          vx: 0,
+          vy: 0,
+          fx: h.fx,
+          fy: h.fy,
+          speed: 0,
+          nextCheckpoint: 0,
+          nextTurnAp: 2,
+          trail: [{ x: sx, y: sy }],
+          offTrack: false
+        };
+
+        aiTesting = true;
+        aiTurnCount = 0;
+        aiSlamCount = 0;
+        aiConsecutiveRecoveries = 0;
+
+        const btn = document.getElementById('aiTestBtn');
+        btn.innerHTML = '&#9632; Stop Test';
+        btn.className = 'tool-btn bg-rose-600 hover:bg-rose-500 border border-rose-400 text-white text-xs font-extrabold rounded-xl px-3 py-2 shadow-lg';
+
+        setStatus('AI testing track (2-move lookahead)...', 'text-emerald-300');
+        draw();
+        scheduleNextAiTestStep();
+      }
+
+      function finishAiTest(passed, title, detail) {
+        stopAiTest(false);
+        setStatus(passed ? 'AI Verified!' : 'AI Test Failed', passed ? 'text-emerald-300' : 'text-rose-300');
+        showAiResultBanner(passed, title, detail);
+        draw();
+      }
+
+      function scheduleNextAiTestStep() {
+        aiTestTimer = setTimeout(() => {
+          if (!aiTesting || !aiCar) return;
+
+          if (aiTurnCount >= AI_TEST_TURN_CAP) {
+            finishAiTest(
+              false,
+              'AI Test Failed — Turn Limit',
+              `Exceeded ${AI_TEST_TURN_CAP} turns near ${getNextGateLabel(aiCar)}. Try widening tight corners or smoothing detours.`
+            );
+            return;
+          }
+
+          aiTurnCount += 1;
+          const prevX = aiCar.x;
+          const prevY = aiCar.y;
+
+          // Handle off-track recovery
+          if (aiCar.offTrack) {
+            aiConsecutiveRecoveries += 1;
+            if (aiConsecutiveRecoveries >= 3) {
+              finishAiTest(
+                false,
+                'AI Test Failed — Stuck Off-Track',
+                `AI recovered off-track 3 times in a row near ${getNextGateLabel(aiCar)}. Try widening that section.`
+              );
+              return;
+            }
+            const maxSplineIdx = aiCar.nextCheckpoint < checkpoints.length
+              ? Math.max(0, checkpoints[aiCar.nextCheckpoint].splineIdx - 2)
+              : null;
+            const spot = findNearestRoadCell(aiCar.x, aiCar.y, maxSplineIdx);
+            aiCar.x = spot.x;
+            aiCar.y = spot.y;
+            aiCar.vx = 0;
+            aiCar.vy = 0;
+            aiCar.speed = 0;
+            aiCar.nextTurnAp = 2;
+            const hr = trackHeadingAt(aiCar.x, aiCar.y, aiCar.fx, aiCar.fy);
+            aiCar.fx = hr.fx;
+            aiCar.fy = hr.fy;
+            aiCar.offTrack = false;
+            aiCar.trail.push({ x: spot.x, y: spot.y });
+            setStatus(`AI Turn ${aiTurnCount}: recovered near ${getNextGateLabel(aiCar)}`, 'text-amber-300');
+            draw();
+            scheduleNextAiTestStep();
+            return;
+          }
+
+          const move = chooseTestAIMove(aiCar);
+          if (move.usedSlamBrakes) aiSlamCount += 1;
+
+          const endX = aiCar.x + move.next.vx;
+          const endY = aiCar.y + move.next.vy;
+
+          if (!isInBounds(endX, endY)) {
+            finishAiTest(
+              false,
+              'AI Test Failed — Crashed Off Grid',
+              `AI left the 40×24 grid on Turn ${aiTurnCount} near ${getNextGateLabel(aiCar)}. Pull that curve inward.`
+            );
+            return;
+          }
+
+          aiCar.x = endX;
+          aiCar.y = endY;
+          aiCar.vx = move.next.vx;
+          aiCar.vy = move.next.vy;
+          aiCar.speed = move.next.speed;
+          aiCar.nextTurnAp = move.usedSlamBrakes ? 1 : 2;
+          const h = trackHeadingAt(endX, endY, aiCar.fx, aiCar.fy);
+          aiCar.fx = h.fx;
+          aiCar.fy = h.fy;
+          aiCar.trail.push({ x: endX, y: endY });
+          if (aiCar.trail.length > 60) aiCar.trail.shift();
+
+          if (!isOnRoad(endX, endY)) {
+            aiCar.offTrack = true;
+          } else {
+            aiConsecutiveRecoveries = 0;
+          }
+
+          // Advance Checkpoint Gates 1 -> 2 -> 3
+          let advanced = true;
+          while (advanced && aiCar.nextCheckpoint < checkpoints.length) {
+            advanced = false;
+            const cp = checkpoints[aiCar.nextCheckpoint];
+            const crossed = segmentsIntersect(
+              prevX, prevY, aiCar.x, aiCar.y,
+              cp.x - cp.nx * cp.hitSpan, cp.y - cp.ny * cp.hitSpan,
+              cp.x + cp.nx * cp.hitSpan, cp.y + cp.ny * cp.hitSpan
+            );
+            const nearGate = distPointToSegmentLocal(cp.x, cp.y, prevX, prevY, aiCar.x, aiCar.y) <= cp.hitSpan;
+            if (crossed || nearGate) {
+              aiCar.nextCheckpoint += 1;
+              advanced = true;
+            }
+          }
+
+          // Check Finish Line (back near Point #1 after clearing all 3 gates)
+          if (aiCar.nextCheckpoint >= checkpoints.length) {
+            const startPt = controlPoints[0];
+            const distToFinish = distPointToSegmentLocal(startPt[0], startPt[1], prevX, prevY, aiCar.x, aiCar.y);
+            if (distToFinish <= (startPt[2] || defaultHalfWidth) + 1.1) {
+              const tip = aiSlamCount > 0
+                ? ` (Tip: AI used Slam Brakes ${aiSlamCount}× — try widening tight corners for smoother racing.)`
+                : ' Smooth racing line with no Slam Brakes needed!';
+              finishAiTest(
+                true,
+                `AI Verified in ${aiTurnCount} turns!`,
+                `Cleared Gates 1 → 2 → 3 → Finish.${tip}`
+              );
+              return;
+            }
+          }
+
+          setStatus(
+            `AI Turn ${aiTurnCount}/${AI_TEST_TURN_CAP} • Speed ${aiCar.speed} • Next: ${getNextGateLabel(aiCar)}`,
+            aiCar.offTrack ? 'text-amber-300' : 'text-emerald-300'
+          );
+          draw();
+          scheduleNextAiTestStep();
+        }, AI_TEST_DELAY_MS);
+      }
+
+      // ============================================================
       // 4. UI UPDATES & STATUS
       // ============================================================
       function setStatus(msg, colorClass = 'text-emerald-300') {
@@ -437,8 +884,9 @@
 
       function updateUI() {
         document.getElementById('pointCountBadge').textContent = `${controlPoints.length} Point${controlPoints.length === 1 ? '' : 's'}`;
-        document.getElementById('undoBtn').disabled = controlPoints.length === 0;
-        document.getElementById('deleteSelectedBtn').disabled = selectedIdx < 0 || selectedIdx >= controlPoints.length;
+        document.getElementById('aiTestBtn').disabled = controlPoints.length < 3 && !aiTesting;
+        document.getElementById('undoBtn').disabled = controlPoints.length === 0 || aiTesting;
+        document.getElementById('deleteSelectedBtn').disabled = selectedIdx < 0 || selectedIdx >= controlPoints.length || aiTesting;
         document.getElementById('applyAllWidthBtn').disabled = controlPoints.length === 0;
 
         const resetBlocksBtn = document.getElementById('resetOverridesBtn');
@@ -635,6 +1083,39 @@
           ctx.restore();
         }
 
+        // 6b. Segment hover highlight & ghost "+" dot for Option 1 insert
+        if (editMode === 'spline' && dragIdx === -1 && hoverIdx === -1 && hoverSegmentIdx !== -1 && hoverInsertPos) {
+          const pA = controlPoints[hoverSegmentIdx];
+          const pB = controlPoints[(hoverSegmentIdx + 1) % controlPoints.length];
+          if (pA && pB) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo((pA[0] + 0.5) * cw, (pA[1] + 0.5) * ch);
+            ctx.lineTo((pB[0] + 0.5) * cw, (pB[1] + 0.5) * ch);
+            ctx.stroke();
+
+            const gx = (hoverInsertPos.gx + 0.5) * cw;
+            const gy = (hoverInsertPos.gy + 0.5) * ch;
+            const ghostR = Math.max(8, Math.min(cw, ch) * 0.4);
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.35)';
+            ctx.strokeStyle = '#6ee7b7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(gx, gy, ghostR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ecfdf5';
+            ctx.font = `800 ${Math.max(10, ghostR * 1.15)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('+', gx, gy + 0.5);
+            ctx.restore();
+          }
+        }
+
         // 7. Coordinate ticks every 5 squares
         ctx.fillStyle = theme.tick;
         ctx.font = `700 ${Math.max(9, Math.min(11, cw * 0.45))}px "JetBrains Mono", monospace`;
@@ -693,6 +1174,52 @@
           ctx.restore();
         });
 
+        // 8b. AI Test Car & Trail
+        if (aiCar) {
+          if (aiCar.trail.length >= 2) {
+            ctx.save();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.globalAlpha = 0.7;
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            aiCar.trail.forEach((pt, idx) => {
+              const tx = (pt.x + 0.5) * cw;
+              const ty = (pt.y + 0.5) * ch;
+              if (idx === 0) ctx.moveTo(tx, ty);
+              else ctx.lineTo(tx, ty);
+            });
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          const ax = (aiCar.x + 0.5) * cw;
+          const ay = (aiCar.y + 0.5) * ch;
+          const angle = Math.atan2(aiCar.fy, aiCar.fx);
+          const len = Math.min(cw, ch) * 0.78;
+          const wid = Math.min(cw, ch) * 0.5;
+
+          ctx.save();
+          ctx.translate(ax, ay);
+          ctx.rotate(angle);
+          ctx.fillStyle = aiCar.offTrack ? '#f59e0b' : '#38bdf8';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-len / 2, -wid / 2, len, wid, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#020617';
+          ctx.beginPath();
+          ctx.moveTo(len * 0.34, 0);
+          ctx.lineTo(len * 0.04, -wid * 0.28);
+          ctx.lineTo(len * 0.04, wid * 0.28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
         // Empty-canvas helper text
         if (controlPoints.length < 3) {
           ctx.save();
@@ -741,6 +1268,44 @@
         return -1;
       }
 
+      function distPointToSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function findHitSegment(clientX, clientY) {
+        if (controlPoints.length < 3) return null;
+        const rect = canvas.getBoundingClientRect();
+        const px = clientX - rect.left;
+        const py = clientY - rect.top;
+        const cw = rect.width / COLS;
+        const ch = rect.height / ROWS;
+        const threshold = Math.max(10, Math.min(cw, ch) * 0.55);
+
+        let bestIdx = -1;
+        let bestDist = threshold;
+        for (let i = 0; i < controlPoints.length; i++) {
+          const a = controlPoints[i];
+          const b = controlPoints[(i + 1) % controlPoints.length];
+          const d = distPointToSegment(
+            px, py,
+            (a[0] + 0.5) * cw, (a[1] + 0.5) * ch,
+            (b[0] + 0.5) * cw, (b[1] + 0.5) * ch
+          );
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx === -1) return null;
+        const { gx, gy } = pointerToGrid(clientX, clientY);
+        return { idx: bestIdx, gx, gy };
+      }
+
       function applyBlockOverride(clientX, clientY) {
         const rect = canvas.getBoundingClientRect();
         const c = Math.floor(((clientX - rect.left) / rect.width) * COLS);
@@ -760,7 +1325,9 @@
       }
 
       canvas.addEventListener('pointerdown', (e) => {
+        if (aiTesting) return;
         if (e.button !== 0 && e.pointerType === 'mouse') return;
+        hideAiResultBanner();
 
         if (editMode === 'add' || editMode === 'remove') {
           isPainting = true;
@@ -776,16 +1343,34 @@
         if (hit !== -1) {
           selectedIdx = hit;
           dragIdx = hit;
+          hoverSegmentIdx = -1;
+          hoverInsertPos = null;
           canvas.setPointerCapture(e.pointerId);
           setStatus(`Dragging point #${hit + 1}`, 'text-amber-300');
           updateUI();
           draw();
         } else {
-          const { gx, gy } = pointerToGrid(e.clientX, e.clientY);
-          controlPoints.push([gx, gy, defaultHalfWidth]);
-          selectedIdx = controlPoints.length - 1;
-          setStatus(`Added point #${controlPoints.length} at (${gx}, ${gy}) • w=${defaultHalfWidth.toFixed(2)}`, 'text-sky-300');
-          rebuildTrack();
+          const seg = findHitSegment(e.clientX, e.clientY);
+          if (seg) {
+            const pA = controlPoints[seg.idx];
+            const pB = controlPoints[(seg.idx + 1) % controlPoints.length];
+            const avgWidth = Number(((pA[2] + pB[2]) / 2).toFixed(2));
+            const insertIdx = seg.idx + 1;
+            controlPoints.splice(insertIdx, 0, [seg.gx, seg.gy, avgWidth]);
+            selectedIdx = insertIdx;
+            dragIdx = insertIdx;
+            hoverSegmentIdx = -1;
+            hoverInsertPos = null;
+            canvas.setPointerCapture(e.pointerId);
+            setStatus(`Inserted point #${insertIdx + 1} between #${seg.idx + 1} & #${((seg.idx + 1) % (controlPoints.length - 1)) + 1}`, 'text-emerald-300');
+            rebuildTrack();
+          } else {
+            const { gx, gy } = pointerToGrid(e.clientX, e.clientY);
+            controlPoints.push([gx, gy, defaultHalfWidth]);
+            selectedIdx = controlPoints.length - 1;
+            setStatus(`Added point #${controlPoints.length} at (${gx}, ${gy}) • w=${defaultHalfWidth.toFixed(2)}`, 'text-sky-300');
+            rebuildTrack();
+          }
         }
       });
 
@@ -812,9 +1397,17 @@
         }
 
         const hit = findHitPoint(e.clientX, e.clientY);
-        if (hit !== hoverIdx) {
+        const seg = hit === -1 ? findHitSegment(e.clientX, e.clientY) : null;
+        const nextSegIdx = seg ? seg.idx : -1;
+        const posChanged = seg && hoverInsertPos
+          ? (seg.gx !== hoverInsertPos.gx || seg.gy !== hoverInsertPos.gy)
+          : Boolean(seg) !== Boolean(hoverInsertPos);
+
+        if (hit !== hoverIdx || nextSegIdx !== hoverSegmentIdx || posChanged) {
           hoverIdx = hit;
-          canvas.style.cursor = hit !== -1 ? 'grab' : 'crosshair';
+          hoverSegmentIdx = nextSegIdx;
+          hoverInsertPos = seg ? { gx: seg.gx, gy: seg.gy } : null;
+          canvas.style.cursor = hit !== -1 ? 'grab' : (seg ? 'copy' : 'crosshair');
           draw();
         }
       });
@@ -884,14 +1477,27 @@
 
       document.getElementById('undoBtn').addEventListener('click', () => {
         if (controlPoints.length === 0) return;
+        stopAiTest(true);
+        hideAiResultBanner();
         controlPoints.pop();
         selectedIdx = -1;
         setStatus('Undid last point', 'text-amber-300');
         rebuildTrack();
       });
 
+      document.getElementById('aiTestBtn').addEventListener('click', () => {
+        if (aiTesting) {
+          stopAiTest(true);
+          setStatus('AI test stopped', 'text-amber-300');
+        } else {
+          startAiTest();
+        }
+      });
+
       document.getElementById('deleteSelectedBtn').addEventListener('click', () => {
         if (selectedIdx < 0 || selectedIdx >= controlPoints.length) return;
+        stopAiTest(true);
+        hideAiResultBanner();
         const removed = selectedIdx + 1;
         controlPoints.splice(selectedIdx, 1);
         selectedIdx = -1;
@@ -900,6 +1506,8 @@
       });
 
       document.getElementById('clearBtn').addEventListener('click', () => {
+        stopAiTest(true);
+        hideAiResultBanner();
         controlPoints = [];
         selectedIdx = -1;
         cellOverrides.clear();
