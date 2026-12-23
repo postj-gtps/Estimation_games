@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spline Track Editor Prototype — 40×24 Grid</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top left, #0f172a, #020617);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    #editorCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .tool-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .tool-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .tool-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="p-2.5 sm:p-4">
+
+  <!-- Header -->
+  <header class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5 mb-3">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg">
+        <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 17c3-8 6-8 8 0s5 8 8-10" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">Spline Track Editor Prototype</h1>
+        <p class="text-[11px] text-slate-400">Standalone 40&times;24 Sandbox &bull; Click to Add &bull; Drag to Reshape</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="pointCountBadge" class="font-mono-tech text-xs font-bold bg-slate-800 border border-slate-600 text-amber-300 px-2.5 py-1.5 rounded-xl">
+        0 Points
+      </span>
+      <button id="undoBtn" type="button"
+        class="tool-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold rounded-xl px-3 py-2">
+        Undo Last
+      </button>
+      <button id="deleteSelectedBtn" type="button" disabled
+        class="tool-btn bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/50 text-rose-200 text-xs font-bold rounded-xl px-3 py-2">
+        Delete Selected
+      </button>
+      <button id="clearBtn" type="button"
+        class="tool-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-rose-300 text-xs font-bold rounded-xl px-3 py-2">
+        Clear All
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <main class="max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+    <!-- Canvas Section -->
+    <section class="lg:col-span-9 bg-slate-900/90 border border-slate-700/80 rounded-2xl p-2.5 shadow-2xl">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-1.5 text-[11px]">
+        <div class="flex flex-wrap items-center gap-3 text-slate-300">
+          <span><strong class="text-sky-300">Click</strong> empty grass/road to add dot</span>
+          <span><strong class="text-amber-300">Drag</strong> any dot to move</span>
+          <span><strong class="text-rose-300">Double-click</strong> a dot to delete</span>
+        </div>
+        <span id="statusBanner" class="font-mono-tech text-[11px] font-bold text-emerald-300">Ready</span>
+      </div>
+
+      <div id="canvasWrapper" class="relative w-full aspect-[40/24] bg-slate-950 rounded-xl overflow-hidden">
+        <canvas id="editorCanvas"></canvas>
+      </div>
+
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Point #1 (Start/Finish)
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> Waypoint Dot
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Auto Checkpoint Gate (1–3)
+          </span>
+        </div>
+        <div class="font-mono-tech text-[10px] sm:text-[11px]">
+          Grid: 40&times;24 &bull; Catmull-Rom Closed Spline
+        </div>
+      </div>
+    </section>
+
+    <!-- Sidebar Controls -->
+    <aside class="lg:col-span-3 flex flex-col gap-3">
+
+      <!-- Track Settings -->
+      <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3.5 shadow-xl space-y-3">
+        <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Track Settings</h2>
+
+        <!-- Tool Mode Toggle -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-300 font-semibold">Edit Mode</span>
+            <button id="resetOverridesBtn" type="button" disabled
+              class="tool-btn text-[10px] font-bold text-amber-300 hover:text-amber-200 disabled:text-slate-500">
+              Reset Blocks (0)
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5" id="modeButtons">
+            <button type="button" data-mode="spline"
+              class="tool-btn mode-btn bg-sky-500/25 border border-sky-400 text-sky-200 text-[10px] font-bold rounded-xl py-1.5 px-1">
+              Spline Dots
+            </button>
+            <button type="button" data-mode="add"
+              class="tool-btn mode-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold rounded-xl py-1.5 px-1">
+              + Add Block
+            </button>
+            <button type="button" data-mode="remove"
+              class="tool-btn mode-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold rounded-xl py-1.5 px-1">
+              &minus; Remove
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="trackNameInput" class="block text-[11px] text-slate-300 font-semibold mb-1">Track Name</label>
+          <input id="trackNameInput" type="text" maxlength="28" value="My Custom Track"
+            class="w-full bg-slate-800 border border-slate-600 text-slate-100 text-xs font-semibold rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+        </div>
+
+        <div class="pt-1 border-t border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-300 font-semibold">Color Scheme</span>
+            <span id="seasonLabel" class="font-mono-tech font-bold text-emerald-300">Summer</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5" id="seasonButtons">
+            <button type="button" data-season="spring"
+              class="tool-btn season-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold rounded-xl py-1.5 px-2">
+              Spring
+            </button>
+            <button type="button" data-season="summer"
+              class="tool-btn season-btn bg-emerald-600/30 border border-emerald-400 text-emerald-200 text-[11px] font-bold rounded-xl py-1.5 px-2">
+              Summer
+            </button>
+            <button type="button" data-season="fall"
+              class="tool-btn season-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold rounded-xl py-1.5 px-2">
+              Fall
+            </button>
+            <button type="button" data-season="winter"
+              class="tool-btn season-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold rounded-xl py-1.5 px-2">
+              Winter
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-1 border-t border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <label for="widthSlider" id="widthLabel" class="text-slate-300 font-semibold">Default Width (New Dots)</label>
+            <span id="widthValue" class="font-mono-tech font-bold text-sky-300">1.75 sq</span>
+          </div>
+          <input id="widthSlider" type="range" min="1.0" max="3.0" step="0.05" value="1.75"
+            class="w-full accent-sky-400 cursor-pointer" />
+          <div class="flex items-center justify-between gap-2">
+            <span id="widthHint" class="text-[10px] text-slate-400">Select a dot to edit its width</span>
+            <button id="applyAllWidthBtn" type="button"
+              class="tool-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 text-[10px] font-bold px-2 py-1 rounded-lg shrink-0">
+              Apply to All
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-1 border-t border-slate-800 text-xs text-slate-200">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="toggleGates" type="checkbox" checked class="accent-amber-400 w-4 h-4 rounded" />
+            <span>Show 3 Auto Checkpoint Gates</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="togglePolygon" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
+            <span>Show Control Polygon</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="toggleSnap" type="checkbox" checked class="accent-emerald-400 w-4 h-4 rounded" />
+            <span>Snap Dots to Grid Centers</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Export JSON (Matches TRACK_DEFS format with per-point widths) -->
+      <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3.5 shadow-xl space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Export Track Data</h2>
+          <button id="copyJsonBtn" type="button"
+            class="tool-btn bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-lg">
+            Copy JSON
+          </button>
+        </div>
+        <textarea id="exportBox" readonly rows="9"
+          class="w-full font-mono-tech text-[10px] leading-relaxed bg-slate-950 border border-slate-700 text-cyan-200 rounded-xl p-2 focus:outline-none resize-none"></textarea>
+        <p class="text-[10px] text-slate-400 leading-snug">
+          Each entry in <code class="text-sky-300">controlPoints</code> is <code class="text-amber-300">[x, y, halfWidth]</code>.
+        </p>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. CONSTANTS (40 x 24 Grid, Always Starts Blank)
+      // ============================================================
+      const COLS = 40;
+      const ROWS = 24;
+      const MIN_WIDTH = 1.0;
+      const MAX_WIDTH = 3.0;
+
+      // Seasonal color palettes for grass, asphalt, curbing, and grid lines
+      const SEASON_THEMES = {
+        spring: {
+          label: 'Spring',
+          grassA: '#1c5e3a',
+          grassB: '#236e45',
+          roadA: '#283141',
+          roadB: '#303b4e',
+          curbA: '#f472b6',
+          curbB: '#fdf2f8',
+          grid: 'rgba(255, 255, 255, 0.08)',
+          centerline: 'rgba(253, 242, 248, 0.4)',
+          tick: 'rgba(241, 245, 249, 0.7)',
+          activeClass: 'bg-pink-500/25 border border-pink-400 text-pink-200'
+        },
+        summer: {
+          label: 'Summer',
+          grassA: '#0d3b26',
+          grassB: '#10452d',
+          roadA: '#1f2937',
+          roadB: '#263244',
+          curbA: '#ef4444',
+          curbB: '#f8fafc',
+          grid: 'rgba(255, 255, 255, 0.06)',
+          centerline: 'rgba(226, 232, 240, 0.35)',
+          tick: 'rgba(203, 213, 225, 0.6)',
+          activeClass: 'bg-emerald-600/30 border border-emerald-400 text-emerald-200'
+        },
+        fall: {
+          label: 'Fall',
+          grassA: '#6b3e17',
+          grassB: '#7d4a1e',
+          roadA: '#2a2421',
+          roadB: '#352e2a',
+          curbA: '#f97316',
+          curbB: '#fef3c7',
+          grid: 'rgba(254, 243, 199, 0.08)',
+          centerline: 'rgba(254, 243, 199, 0.38)',
+          tick: 'rgba(254, 243, 199, 0.72)',
+          activeClass: 'bg-orange-500/25 border border-orange-400 text-orange-200'
+        },
+        winter: {
+          label: 'Winter',
+          grassA: '#cbd5e1',
+          grassB: '#e2e8f0',
+          roadA: '#334155',
+          roadB: '#3f4f66',
+          curbA: '#38bdf8',
+          curbB: '#ffffff',
+          grid: 'rgba(15, 23, 42, 0.1)',
+          centerline: 'rgba(241, 245, 249, 0.5)',
+          tick: 'rgba(15, 23, 42, 0.68)',
+          activeClass: 'bg-sky-500/25 border border-sky-400 text-sky-200'
+        }
+      };
+
+      // ============================================================
+      // 2. EDITOR STATE
+      // ============================================================
+      const canvas = document.getElementById('editorCanvas');
+      const ctx = canvas.getContext('2d');
+      const wrapper = document.getElementById('canvasWrapper');
+
+      // Each point is [x, y, halfWidth]
+      let controlPoints = [];
+      let defaultHalfWidth = 1.75;
+      let trackName = 'My Custom Track';
+      let currentSeason = 'summer';
+
+      let showGates = true;
+      let showPolygon = true;
+      let snapToGrid = true;
+
+      let selectedIdx = -1;
+      let hoverIdx = -1;
+      let dragIdx = -1;
+      let pointerDownPos = { x: 0, y: 0 };
+      let pointerMoved = false;
+
+      // Tool mode: 'spline' | 'add' | 'remove'
+      let editMode = 'spline';
+      let isPainting = false;
+      // Manual single-square overrides: key "r,c" -> true (road) | false (grass)
+      const cellOverrides = new Map();
+
+      let road = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+      let centerline = [];
+      let checkpoints = [];
+
+      // ============================================================
+      // 3. CLOSED CATMULL-ROM SPLINE (WITH PER-POINT HALF-WIDTH)
+      // ============================================================
+      function sampleClosedSpline(points, samplesPerSegment = 14) {
+        const n = points.length;
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const p0 = points[(i - 1 + n) % n];
+          const p1 = points[i];
+          const p2 = points[(i + 1) % n];
+          const p3 = points[(i + 2) % n];
+          for (let s = 0; s < samplesPerSegment; s++) {
+            const t = s / samplesPerSegment;
+            const t2 = t * t;
+            const t3 = t2 * t;
+            const x = 0.5 * (
+              (2 * p1[0]) +
+              (-p0[0] + p2[0]) * t +
+              (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+              (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3
+            );
+            const y = 0.5 * (
+              (2 * p1[1]) +
+              (-p0[1] + p2[1]) * t +
+              (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+              (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3
+            );
+            const wRaw = 0.5 * (
+              (2 * p1[2]) +
+              (-p0[2] + p2[2]) * t +
+              (2 * p0[2] - 5 * p1[2] + 4 * p2[2] - p3[2]) * t2 +
+              (-p0[2] + 3 * p1[2] - 3 * p2[2] + p3[2]) * t3
+            );
+            const w = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, wRaw));
+            out.push({ x, y, w });
+          }
+        }
+        return out;
+      }
+
+      function rebuildTrack() {
+        road = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+        centerline = [];
+        checkpoints = [];
+
+        if (controlPoints.length >= 3) {
+          centerline = sampleClosedSpline(controlPoints, 14);
+
+          // Rasterize road grid cells using per-point interpolated half-width
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              for (let i = 0; i < centerline.length; i++) {
+                const pt = centerline[i];
+                if (Math.hypot(c - pt.x, r - pt.y) <= pt.w) {
+                  road[r][c] = true;
+                  break;
+                }
+              }
+            }
+          }
+
+          // Generate 3 evenly spaced Checkpoint Gates (25%, 50%, 75%)
+          for (let g = 1; g <= 3; g++) {
+            const idx = Math.floor((g / 4) * centerline.length);
+            const pt = centerline[idx];
+            const prev = centerline[(idx - 3 + centerline.length) % centerline.length];
+            const next = centerline[(idx + 3) % centerline.length];
+            const tx = next.x - prev.x;
+            const ty = next.y - prev.y;
+            const len = Math.hypot(tx, ty) || 1;
+            const nx = -ty / len;
+            const ny = tx / len;
+            const span = pt.w + 0.55;
+            checkpoints.push({
+              id: g,
+              x: pt.x,
+              y: pt.y,
+              ax: pt.x - nx * span,
+              ay: pt.y - ny * span,
+              bx: pt.x + nx * span,
+              by: pt.y + ny * span
+            });
+          }
+        }
+
+        // Apply manual single-square add/remove overrides (curbing auto-adjusts!)
+        for (const [key, isRoad] of cellOverrides.entries()) {
+          const [rStr, cStr] = key.split(',');
+          const r = Number(rStr);
+          const c = Number(cStr);
+          if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+            road[r][c] = isRoad;
+          }
+        }
+
+        updateUI();
+        draw();
+      }
+
+      // ============================================================
+      // 4. UI UPDATES & STATUS
+      // ============================================================
+      function setStatus(msg, colorClass = 'text-emerald-300') {
+        const el = document.getElementById('statusBanner');
+        el.textContent = msg;
+        el.className = `font-mono-tech text-[11px] font-bold ${colorClass}`;
+      }
+
+      function updateUI() {
+        document.getElementById('pointCountBadge').textContent = `${controlPoints.length} Point${controlPoints.length === 1 ? '' : 's'}`;
+        document.getElementById('undoBtn').disabled = controlPoints.length === 0;
+        document.getElementById('deleteSelectedBtn').disabled = selectedIdx < 0 || selectedIdx >= controlPoints.length;
+        document.getElementById('applyAllWidthBtn').disabled = controlPoints.length === 0;
+
+        const resetBlocksBtn = document.getElementById('resetOverridesBtn');
+        resetBlocksBtn.textContent = `Reset Blocks (${cellOverrides.size})`;
+        resetBlocksBtn.disabled = cellOverrides.size === 0;
+
+        const hasSelection = selectedIdx >= 0 && selectedIdx < controlPoints.length;
+        const activeWidth = hasSelection ? controlPoints[selectedIdx][2] : defaultHalfWidth;
+        document.getElementById('widthLabel').textContent = hasSelection
+          ? `Point #${selectedIdx + 1} Half-Width`
+          : 'Default Width (New Dots)';
+        document.getElementById('widthValue').textContent = `${activeWidth.toFixed(2)} sq`;
+        document.getElementById('widthSlider').value = String(activeWidth);
+        document.getElementById('widthHint').textContent = hasSelection
+          ? `Editing dot #${selectedIdx + 1} width`
+          : 'Select a dot to edit its width';
+
+        const startPoint = controlPoints.length > 0
+          ? { x: controlPoints[0][0], y: controlPoints[0][1] }
+          : { x: 20, y: 4 };
+
+        const exported = {
+          name: trackName.trim() || 'My Custom Track',
+          theme: currentSeason,
+          halfWidth: Number(defaultHalfWidth.toFixed(2)),
+          startPoint,
+          controlPoints: controlPoints.map(p => [
+            Number(p[0].toFixed(1)),
+            Number(p[1].toFixed(1)),
+            Number(p[2].toFixed(2))
+          ])
+        };
+
+        if (cellOverrides.size > 0) {
+          const addCells = [];
+          const removeCells = [];
+          for (const [key, val] of cellOverrides.entries()) {
+            const [r, c] = key.split(',').map(Number);
+            if (val) addCells.push([r, c]);
+            else removeCells.push([r, c]);
+          }
+          if (addCells.length) exported.addedBlocks = addCells;
+          if (removeCells.length) exported.removedBlocks = removeCells;
+        }
+
+        document.getElementById('exportBox').value = JSON.stringify(exported, null, 2);
+      }
+
+      // ============================================================
+      // 5. CANVAS RENDERING
+      // ============================================================
+      function resizeCanvas() {
+        const rect = wrapper.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      function getCellMetrics() {
+        const w = canvas.width / (window.devicePixelRatio || 1);
+        const h = canvas.height / (window.devicePixelRatio || 1);
+        return { w, h, cw: w / COLS, ch: h / ROWS };
+      }
+
+      function draw() {
+        const { w, h, cw, ch } = getCellMetrics();
+        if (w <= 0 || h <= 0) return;
+
+        const theme = SEASON_THEMES[currentSeason] || SEASON_THEMES.summer;
+
+        // 1. Grass checkerboard & asphalt road tiles
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const x = c * cw;
+            const y = r * ch;
+            if (road[r][c]) {
+              ctx.fillStyle = (r + c) % 2 === 0 ? theme.roadA : theme.roadB;
+            } else {
+              ctx.fillStyle = (r + c) % 2 === 0 ? theme.grassA : theme.grassB;
+            }
+            ctx.fillRect(x, y, cw + 0.5, ch + 0.5);
+          }
+        }
+
+        // 2. Subtle grid lines
+        ctx.strokeStyle = theme.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let c = 0; c <= COLS; c++) {
+          ctx.moveTo(c * cw, 0);
+          ctx.lineTo(c * cw, h);
+        }
+        for (let r = 0; r <= ROWS; r++) {
+          ctx.moveTo(0, r * ch);
+          ctx.lineTo(w, r * ch);
+        }
+        ctx.stroke();
+
+        // 3. Seasonal curbing edges
+        const curbW = Math.max(2, Math.min(cw, ch) * 0.16);
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (!road[r][c]) continue;
+            const x = c * cw;
+            const y = r * ch;
+            ctx.fillStyle = (r + c) % 2 === 0 ? theme.curbA : theme.curbB;
+            if (r > 0 && !road[r - 1][c]) ctx.fillRect(x, y, cw, curbW);
+            if (r < ROWS - 1 && !road[r + 1][c]) ctx.fillRect(x, y + ch - curbW, cw, curbW);
+            if (c > 0 && !road[r][c - 1]) ctx.fillRect(x, y, curbW, ch);
+            if (c < COLS - 1 && !road[r][c + 1]) ctx.fillRect(x + cw - curbW, y, curbW, ch);
+          }
+        }
+
+        // 4. Dashed centerline spline
+        if (centerline.length >= 3) {
+          ctx.save();
+          ctx.strokeStyle = theme.centerline;
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([4, 6]);
+          ctx.beginPath();
+          centerline.forEach((pt, idx) => {
+            const px = (pt.x + 0.5) * cw;
+            const py = (pt.y + 0.5) * ch;
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 5. Auto Checkpoint Gates (1, 2, 3)
+        if (showGates && checkpoints.length > 0) {
+          checkpoints.forEach(cp => {
+            const x1 = (cp.ax + 0.5) * cw;
+            const y1 = (cp.ay + 0.5) * ch;
+            const x2 = (cp.bx + 0.5) * cw;
+            const y2 = (cp.by + 0.5) * ch;
+            const cx = (cp.x + 0.5) * cw;
+            const cy = (cp.y + 0.5) * ch;
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.32)';
+            ctx.lineWidth = 9;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const rBadge = Math.max(9, Math.min(cw, ch) * 0.44);
+            ctx.fillStyle = '#f59e0b';
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rBadge, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#020617';
+            ctx.font = `800 ${Math.max(9, rBadge * 1.1)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(cp.id), cx, cy + 0.5);
+            ctx.restore();
+          });
+        }
+
+        // 6. Control polygon outline
+        if (showPolygon && controlPoints.length >= 2) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          controlPoints.forEach((p, idx) => {
+            const px = (p[0] + 0.5) * cw;
+            const py = (p[1] + 0.5) * ch;
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          if (controlPoints.length >= 3) ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 7. Coordinate ticks every 5 squares
+        ctx.fillStyle = theme.tick;
+        ctx.font = `700 ${Math.max(9, Math.min(11, cw * 0.45))}px "JetBrains Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let c = 5; c < COLS; c += 5) {
+          ctx.fillText(String(c), (c + 0.5) * cw, 3);
+        }
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (let r = 5; r < ROWS; r += 5) {
+          ctx.fillText(String(r), 4, (r + 0.5) * ch);
+        }
+
+        // 8. Draggable Control Point Dots
+        const dotR = Math.max(8, Math.min(cw, ch) * 0.42);
+        controlPoints.forEach((p, idx) => {
+          const px = (p[0] + 0.5) * cw;
+          const py = (p[1] + 0.5) * ch;
+          const isStart = idx === 0;
+          const isSelected = idx === selectedIdx;
+          const isHover = idx === hoverIdx;
+
+          ctx.save();
+          // Subtle dashed radius ring around the selected dot to visualize its half-width
+          if (isSelected) {
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.ellipse(px, py, p[2] * cw, p[2] * ch, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          if (isSelected || isHover) {
+            ctx.fillStyle = isSelected ? 'rgba(253, 224, 71, 0.35)' : 'rgba(56, 189, 248, 0.3)';
+            ctx.beginPath();
+            ctx.arc(px, py, dotR + 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.fillStyle = isStart ? '#10b981' : (isSelected ? '#f59e0b' : '#0ea5e9');
+          ctx.strokeStyle = isSelected ? '#fef08a' : '#f8fafc';
+          ctx.lineWidth = isSelected ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.arc(px, py, dotR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#020617';
+          ctx.font = `800 ${Math.max(8, dotR * 0.95)}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(idx + 1), px, py + 0.5);
+          ctx.restore();
+        });
+
+        // Empty-canvas helper text
+        if (controlPoints.length < 3) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
+          ctx.fillRect(w / 2 - 190, h / 2 - 28, 380, 56);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(w / 2 - 190, h / 2 - 28, 380, 56);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.font = '700 13px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const left = 3 - controlPoints.length;
+          ctx.fillText(`Click to drop ${left} more dot${left === 1 ? '' : 's'} to form a closed loop!`, w / 2, h / 2);
+          ctx.restore();
+        }
+      }
+
+      // ============================================================
+      // 6. POINTER INTERACTIONS (Click Add, Drag Move, Double-Click Delete)
+      // ============================================================
+      function pointerToGrid(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const x = ((clientX - rect.left) / rect.width) * COLS - 0.5;
+        const y = ((clientY - rect.top) / rect.height) * ROWS - 0.5;
+        const cx = Math.max(1, Math.min(COLS - 2, x));
+        const cy = Math.max(1, Math.min(ROWS - 2, y));
+        return snapToGrid
+          ? { gx: Math.round(cx), gy: Math.round(cy) }
+          : { gx: Number(cx.toFixed(1)), gy: Number(cy.toFixed(1)) };
+      }
+
+      function findHitPoint(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const px = clientX - rect.left;
+        const py = clientY - rect.top;
+        const cw = rect.width / COLS;
+        const ch = rect.height / ROWS;
+        const hitRadius = Math.max(14, Math.min(cw, ch) * 0.7);
+
+        for (let i = controlPoints.length - 1; i >= 0; i--) {
+          const dx = px - (controlPoints[i][0] + 0.5) * cw;
+          const dy = py - (controlPoints[i][1] + 0.5) * ch;
+          if (Math.hypot(dx, dy) <= hitRadius) return i;
+        }
+        return -1;
+      }
+
+      function applyBlockOverride(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const c = Math.floor(((clientX - rect.left) / rect.width) * COLS);
+        const r = Math.floor(((clientY - rect.top) / rect.height) * ROWS);
+        if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+
+        const wantRoad = editMode === 'add';
+        const key = `${r},${c}`;
+        if (cellOverrides.get(key) === wantRoad) return;
+
+        cellOverrides.set(key, wantRoad);
+        setStatus(
+          wantRoad ? `Added track block at (${c}, ${r})` : `Removed track block at (${c}, ${r})`,
+          wantRoad ? 'text-emerald-300' : 'text-rose-300'
+        );
+        rebuildTrack();
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+        if (editMode === 'add' || editMode === 'remove') {
+          isPainting = true;
+          canvas.setPointerCapture(e.pointerId);
+          applyBlockOverride(e.clientX, e.clientY);
+          return;
+        }
+
+        const hit = findHitPoint(e.clientX, e.clientY);
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+        pointerMoved = false;
+
+        if (hit !== -1) {
+          selectedIdx = hit;
+          dragIdx = hit;
+          canvas.setPointerCapture(e.pointerId);
+          setStatus(`Dragging point #${hit + 1}`, 'text-amber-300');
+          updateUI();
+          draw();
+        } else {
+          const { gx, gy } = pointerToGrid(e.clientX, e.clientY);
+          controlPoints.push([gx, gy, defaultHalfWidth]);
+          selectedIdx = controlPoints.length - 1;
+          setStatus(`Added point #${controlPoints.length} at (${gx}, ${gy}) • w=${defaultHalfWidth.toFixed(2)}`, 'text-sky-300');
+          rebuildTrack();
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (isPainting) {
+          applyBlockOverride(e.clientX, e.clientY);
+          return;
+        }
+
+        if (dragIdx !== -1) {
+          if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 3) {
+            pointerMoved = true;
+          }
+          const { gx, gy } = pointerToGrid(e.clientX, e.clientY);
+          controlPoints[dragIdx][0] = gx;
+          controlPoints[dragIdx][1] = gy;
+          rebuildTrack();
+          return;
+        }
+
+        if (editMode !== 'spline') {
+          canvas.style.cursor = 'cell';
+          return;
+        }
+
+        const hit = findHitPoint(e.clientX, e.clientY);
+        if (hit !== hoverIdx) {
+          hoverIdx = hit;
+          canvas.style.cursor = hit !== -1 ? 'grab' : 'crosshair';
+          draw();
+        }
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        if (isPainting) {
+          isPainting = false;
+          return;
+        }
+        if (dragIdx !== -1) {
+          const idx = dragIdx;
+          dragIdx = -1;
+          if (pointerMoved) {
+            setStatus(`Moved point #${idx + 1} to (${controlPoints[idx][0]}, ${controlPoints[idx][1]})`, 'text-emerald-300');
+          } else {
+            setStatus(`Selected point #${idx + 1}`, 'text-amber-300');
+          }
+        }
+      });
+
+      canvas.addEventListener('dblclick', (e) => {
+        if (editMode !== 'spline') return;
+        const hit = findHitPoint(e.clientX, e.clientY);
+        if (hit !== -1) {
+          controlPoints.splice(hit, 1);
+          selectedIdx = -1;
+          setStatus(`Deleted point #${hit + 1}`, 'text-rose-300');
+          rebuildTrack();
+        }
+      });
+
+      // ============================================================
+      // 7. CONTROL LISTENERS
+      // ============================================================
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          editMode = btn.dataset.mode;
+          document.querySelectorAll('.mode-btn').forEach((b) => {
+            const m = b.dataset.mode;
+            if (m === editMode) {
+              const activeColors = {
+                spline: 'bg-sky-500/25 border border-sky-400 text-sky-200',
+                add: 'bg-emerald-500/25 border border-emerald-400 text-emerald-200',
+                remove: 'bg-rose-500/25 border border-rose-400 text-rose-200'
+              };
+              b.className = `tool-btn mode-btn ${activeColors[m]} text-[10px] font-bold rounded-xl py-1.5 px-1`;
+            } else {
+              b.className = 'tool-btn mode-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold rounded-xl py-1.5 px-1';
+            }
+          });
+          canvas.style.cursor = editMode === 'spline' ? 'crosshair' : 'cell';
+          const statusMap = {
+            spline: 'Spline Dot Mode — click to add, drag to move',
+            add: 'Add Block Mode — click or drag to paint track',
+            remove: 'Remove Block Mode — click or drag to erase track'
+          };
+          setStatus(statusMap[editMode], editMode === 'remove' ? 'text-rose-300' : (editMode === 'add' ? 'text-emerald-300' : 'text-sky-300'));
+        });
+      });
+
+      document.getElementById('resetOverridesBtn').addEventListener('click', () => {
+        if (cellOverrides.size === 0) return;
+        cellOverrides.clear();
+        setStatus('Reset all manual block edits', 'text-amber-300');
+        rebuildTrack();
+      });
+
+      document.getElementById('undoBtn').addEventListener('click', () => {
+        if (controlPoints.length === 0) return;
+        controlPoints.pop();
+        selectedIdx = -1;
+        setStatus('Undid last point', 'text-amber-300');
+        rebuildTrack();
+      });
+
+      document.getElementById('deleteSelectedBtn').addEventListener('click', () => {
+        if (selectedIdx < 0 || selectedIdx >= controlPoints.length) return;
+        const removed = selectedIdx + 1;
+        controlPoints.splice(selectedIdx, 1);
+        selectedIdx = -1;
+        setStatus(`Deleted point #${removed}`, 'text-rose-300');
+        rebuildTrack();
+      });
+
+      document.getElementById('clearBtn').addEventListener('click', () => {
+        controlPoints = [];
+        selectedIdx = -1;
+        cellOverrides.clear();
+        setStatus('Cleared — click to place dots!', 'text-sky-300');
+        rebuildTrack();
+      });
+
+      document.getElementById('trackNameInput').addEventListener('input', (e) => {
+        trackName = e.target.value;
+        updateUI();
+      });
+
+      document.querySelectorAll('.season-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const season = btn.dataset.season;
+          if (!SEASON_THEMES[season]) return;
+          currentSeason = season;
+
+          document.getElementById('seasonLabel').textContent = SEASON_THEMES[season].label;
+          document.querySelectorAll('.season-btn').forEach((b) => {
+            const s = b.dataset.season;
+            b.className = s === season
+              ? `tool-btn season-btn ${SEASON_THEMES[s].activeClass} text-[11px] font-bold rounded-xl py-1.5 px-2`
+              : 'tool-btn season-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold rounded-xl py-1.5 px-2';
+          });
+
+          setStatus(`Theme set to ${SEASON_THEMES[season].label}`, 'text-sky-300');
+          updateUI();
+          draw();
+        });
+      });
+
+      document.getElementById('widthSlider').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (selectedIdx >= 0 && selectedIdx < controlPoints.length) {
+          controlPoints[selectedIdx][2] = val;
+          defaultHalfWidth = val;
+          setStatus(`Point #${selectedIdx + 1} half-width: ${val.toFixed(2)} sq`, 'text-amber-300');
+          rebuildTrack();
+        } else {
+          defaultHalfWidth = val;
+          updateUI();
+        }
+      });
+
+      document.getElementById('applyAllWidthBtn').addEventListener('click', () => {
+        if (controlPoints.length === 0) return;
+        const val = parseFloat(document.getElementById('widthSlider').value);
+        defaultHalfWidth = val;
+        controlPoints.forEach(p => { p[2] = val; });
+        setStatus(`Applied ${val.toFixed(2)} sq width to all points`, 'text-emerald-300');
+        rebuildTrack();
+      });
+
+      document.getElementById('toggleGates').addEventListener('change', (e) => {
+        showGates = e.target.checked;
+        draw();
+      });
+
+      document.getElementById('togglePolygon').addEventListener('change', (e) => {
+        showPolygon = e.target.checked;
+        draw();
+      });
+
+      document.getElementById('toggleSnap').addEventListener('change', (e) => {
+        snapToGrid = e.target.checked;
+        setStatus(snapToGrid ? 'Grid snapping ON' : 'Free-form placement ON', 'text-sky-300');
+      });
+
+      document.getElementById('copyJsonBtn').addEventListener('click', () => {
+        const box = document.getElementById('exportBox');
+        box.select();
+        box.setSelectionRange(0, box.value.length);
+        try {
+          document.execCommand('copy');
+          setStatus('Track JSON copied!', 'text-emerald-300');
+        } catch (err) {
+          setStatus('Select & copy from box', 'text-amber-300');
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('load', () => {
+        document.getElementById('trackNameInput').value = trackName;
+        rebuildTrack();
+        resizeCanvas();
+      });
+    })();
+  </script>
+</body>
+</html>
