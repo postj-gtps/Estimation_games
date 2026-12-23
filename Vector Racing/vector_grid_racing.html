@@ -416,8 +416,8 @@
           </label>
           <select id="trackSelect" aria-label="Select Circuit"
             class="w-full bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
-            <option value="oval">1. Beginner Oval (Warm-Up)</option>
-            <option value="gp" selected>2. Grand Prix Loop (L &amp; R Turns)</option>
+            <option value="oval" selected>1. Beginner Oval (Warm-Up)</option>
+            <option value="gp">2. Grand Prix Loop (L &amp; R Turns)</option>
             <option value="hairpins">3. Twin Hairpins</option>
             <option value="esses">4. Technical Esses</option>
             <option value="canyon">5. Switchback Canyon</option>
@@ -512,6 +512,35 @@
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Room Code</span>
             <span id="lobbyRoomCodeDisplay" class="font-mono-tech text-lg font-extrabold tracking-[0.25em] text-cyan-300">----</span>
           </div>
+
+          <!-- Track & Laps Selection (Editable by Host, Synced Live to Guests) -->
+          <div class="grid grid-cols-3 gap-2 pt-1 border-t border-slate-800">
+            <div class="col-span-2">
+              <label for="onlineTrackSelect" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                Track Choice
+              </label>
+              <select id="onlineTrackSelect" aria-label="Select Online Circuit"
+                class="w-full bg-slate-800 border border-slate-600 disabled:opacity-65 disabled:cursor-not-allowed text-slate-100 text-xs font-semibold rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer">
+                <option value="oval" selected>1. Beginner Oval</option>
+                <option value="gp">2. Grand Prix Loop</option>
+                <option value="hairpins">3. Twin Hairpins</option>
+                <option value="esses">4. Technical Esses</option>
+                <option value="canyon">5. Switchback Canyon</option>
+              </select>
+            </div>
+            <div>
+              <label for="onlineLapSelect" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                Laps
+              </label>
+              <select id="onlineLapSelect" aria-label="Select Online Laps"
+                class="w-full bg-slate-800 border border-slate-600 disabled:opacity-65 disabled:cursor-not-allowed text-slate-100 text-xs font-semibold rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer">
+                <option value="1" selected>1 Lap</option>
+                <option value="2">2 Laps</option>
+                <option value="3">3 Laps</option>
+              </select>
+            </div>
+          </div>
+
           <div>
             <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
               <span>Players</span>
@@ -901,7 +930,7 @@
       const canvasSection = document.getElementById('canvasSection');
       const flashOverlay = document.getElementById('flashOverlay');
 
-      let currentTrackKey = 'gp';
+      let currentTrackKey = 'oval';
       let totalLaps = 1;
       let aiCount = 2;
       let aiDifficulty = 'normal';
@@ -1615,7 +1644,6 @@
             car.vx = next.vx;
             car.vy = next.vy;
             car.speed = next.speed;
-            // Option B: Slam the Brakes leaves 1 AP on the car's next turn
             car.nextTurnAp = usedSlamBrakes ? 1 : 2;
 
             if (isInBounds(endX, endY)) {
@@ -2132,7 +2160,7 @@
           ctx.strokeRect(sfX - 2, (track.startY - 1.5) * ch, cw * 0.36 + 4, ch * 4);
           ctx.restore();
         }
-
+        // 6. Coordinate ticks every 5 squares (brighter on multiples of 10)
         // 6. Coordinate ticks every 5 squares
         ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
         ctx.font = `700 ${Math.max(9, Math.min(11, cw * 0.48))}px "JetBrains Mono", monospace`;
@@ -2317,6 +2345,17 @@
         document.getElementById('onlineLobbyBox').classList.remove('hidden');
         document.getElementById('lobbyRoomCodeDisplay').textContent = net.roomCode;
 
+        const onlineTrackSel = document.getElementById('onlineTrackSelect');
+        const onlineLapSel = document.getElementById('onlineLapSelect');
+        if (onlineTrackSel && meta) {
+          onlineTrackSel.value = meta.trackKey || 'oval';
+          onlineTrackSel.disabled = !net.isHost;
+        }
+        if (onlineLapSel && meta) {
+          onlineLapSel.value = String(meta.totalLaps || 1);
+          onlineLapSel.disabled = !net.isHost;
+        }
+
         const entries = Object.entries(playersObj || {}).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
         document.getElementById('lobbyPlayerCount').textContent = `${entries.length} / 10`;
         document.getElementById('lobbyPlayersList').innerHTML = entries.map(([pid, p], i) => {
@@ -2355,7 +2394,7 @@
             if (inMainMenu) {
               inMainMenu = false;
               net.mode = 'online';
-              currentTrackKey = meta.trackKey || 'gp';
+              currentTrackKey = meta.trackKey || 'oval';
               totalLaps = meta.totalLaps || 1;
               track = buildTrack(currentTrackKey);
               cars = createOnlineCarsFromMeta(meta, playersObj);
@@ -2416,8 +2455,10 @@
         net.playerName = nameInput;
         net.isHost = true;
 
-        currentTrackKey = document.getElementById('trackSelect').value;
-        totalLaps = parseInt(document.getElementById('lapSelect').value, 10) || 1;
+        currentTrackKey = document.getElementById('onlineTrackSelect').value || 'oval';
+        totalLaps = parseInt(document.getElementById('onlineLapSelect').value, 10) || 1;
+        document.getElementById('onlineTrackSelect').value = currentTrackKey;
+        document.getElementById('onlineLapSelect').value = String(totalLaps);
 
         setOnlineStatus(`Creating room ${net.roomCode}...`, 'text-cyan-300');
         try {
@@ -2490,6 +2531,13 @@
         }
       }
 
+      async function hostUpdateLobbySettings() {
+        if (!net.isHost || net.mode !== 'online' || !net.roomCode) return;
+        const trackKey = document.getElementById('onlineTrackSelect').value;
+        const laps = parseInt(document.getElementById('onlineLapSelect').value, 10) || 1;
+        await fbPatch('meta', { trackKey, totalLaps: laps }).catch(() => {});
+      }
+
       async function hostStartOnlineRace() {
         if (!net.isHost || !net.roomData) return;
         const playerIds = Object.keys(net.roomData.players || {});
@@ -2502,8 +2550,8 @@
           turnOrder: shuffled,
           turnNumber: 1,
           roundStartedAt: now,
-          trackKey: document.getElementById('trackSelect').value,
-          totalLaps: parseInt(document.getElementById('lapSelect').value, 10) || 1
+          trackKey: document.getElementById('onlineTrackSelect').value || 'oval',
+          totalLaps: parseInt(document.getElementById('onlineLapSelect').value, 10) || 1
         });
       }
 
@@ -2821,6 +2869,8 @@
       document.getElementById('joinRoomBtn').addEventListener('click', joinOnlineRoom);
       document.getElementById('hostStartOnlineBtn').addEventListener('click', hostStartOnlineRace);
       document.getElementById('leaveLobbyBtn').addEventListener('click', leaveOnlineRoom);
+      document.getElementById('onlineTrackSelect').addEventListener('change', hostUpdateLobbySettings);
+      document.getElementById('onlineLapSelect').addEventListener('change', hostUpdateLobbySettings);
       document.getElementById('hostOverrideBtn').addEventListener('click', () => {
         if (!net.isHost || net.resolving || net.mode !== 'online') return;
         resolveSimultaneousRound((net.roomData && net.roomData.moves && net.roomData.moves[turnNumber]) || {});
