@@ -352,6 +352,7 @@
       let aiCar = null;
       let aiTurnCount = 0;
       let aiSlamCount = 0;
+      let aiGrassCutCount = 0;
       let aiConsecutiveRecoveries = 0;
 
       // ============================================================
@@ -478,6 +479,21 @@
         return isInBounds(x, y) && road[y][x];
       }
 
+      function doesLineCrossGrass(x1, y1, x2, y2) {
+        const dist = Math.hypot(x2 - x1, y2 - y1);
+        if (dist < 1.1) return false;
+        const steps = Math.max(2, Math.ceil(dist * 4));
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const sx = Math.round(x1 + (x2 - x1) * t);
+          const sy = Math.round(y1 + (y2 - y1) * t);
+          if (isInBounds(sx, sy) && !isOnRoad(sx, sy)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
       function snapToCompass(dx, dy) {
         const len = Math.hypot(dx, dy);
         if (len < 1e-6) return { fx: 1, fy: 0 };
@@ -602,12 +618,16 @@
         const distToGoal = Math.hypot(nx - goalX, ny - goalY);
         const distToNow = Math.hypot(nx - ptNow.x, ny - ptNow.y);
         const onRoad = isOnRoad(nx, ny);
+        const cutGrass = onRoad && doesLineCrossGrass(state.x, state.y, nx, ny);
 
         let score = -distToGoal * 1.4 - distToNow * 0.6;
         if (!onRoad) {
           score -= 18;
         } else {
           score -= distField[ny][nx] * 0.6;
+          if (cutGrass) {
+            score -= 12;
+          }
         }
 
         if (next.speed === 0 && steer === 0) score -= 10;
@@ -635,13 +655,14 @@
           if (!isInBounds(nx1, ny1)) continue;
 
           const score1 = scoreCarMove(car, t1, s1, next1, usedSlam1);
+          const cutGrass1 = isOnRoad(nx1, ny1) && doesLineCrossGrass(car.x, car.y, nx1, ny1);
           const h1 = trackHeadingAt(nx1, ny1, car.fx, car.fy);
           const tempState = {
             x: nx1,
             y: ny1,
-            vx: next1.vx,
-            vy: next1.vy,
-            speed: next1.speed,
+            vx: cutGrass1 ? 0 : next1.vx,
+            vy: cutGrass1 ? 0 : next1.vy,
+            speed: cutGrass1 ? 0 : next1.speed,
             fx: h1.fx,
             fy: h1.fy,
             nextCheckpoint: car.nextCheckpoint,
@@ -730,6 +751,7 @@
         aiTesting = true;
         aiTurnCount = 0;
         aiSlamCount = 0;
+        aiGrassCutCount = 0;
         aiConsecutiveRecoveries = 0;
 
         const btn = document.getElementById('aiTestBtn');
@@ -824,10 +846,18 @@
           aiCar.trail.push({ x: endX, y: endY });
           if (aiCar.trail.length > 60) aiCar.trail.shift();
 
+          let cutGrass = false;
           if (!isOnRoad(endX, endY)) {
             aiCar.offTrack = true;
           } else {
             aiConsecutiveRecoveries = 0;
+            if (doesLineCrossGrass(prevX, prevY, endX, endY)) {
+              cutGrass = true;
+              aiGrassCutCount += 1;
+              aiCar.speed = 0;
+              aiCar.vx = 0;
+              aiCar.vy = 0;
+            }
           }
 
           // Advance Checkpoint Gates 1 -> 2 -> 3
@@ -835,10 +865,11 @@
           while (advanced && aiCar.nextCheckpoint < checkpoints.length) {
             advanced = false;
             const cp = checkpoints[aiCar.nextCheckpoint];
+            const span = cp.hitSpan;
             const crossed = segmentsIntersect(
               prevX, prevY, aiCar.x, aiCar.y,
-              cp.x - cp.nx * cp.hitSpan, cp.y - cp.ny * cp.hitSpan,
-              cp.x + cp.nx * cp.hitSpan, cp.y + cp.ny * cp.hitSpan
+              cp.x - cp.nx * span, cp.y - cp.ny * span,
+              cp.x + cp.nx * span, cp.y + cp.ny * span
             );
             const nearGate = distPointToSegmentLocal(cp.x, cp.y, prevX, prevY, aiCar.x, aiCar.y) <= cp.hitSpan;
             if (crossed || nearGate) {
@@ -852,9 +883,12 @@
             const startPt = controlPoints[0];
             const distToFinish = distPointToSegmentLocal(startPt[0], startPt[1], prevX, prevY, aiCar.x, aiCar.y);
             if (distToFinish <= (startPt[2] || defaultHalfWidth) + 1.1) {
-              const tip = aiSlamCount > 0
-                ? ` (Tip: AI used Slam Brakes ${aiSlamCount}× — try widening tight corners for smoother racing.)`
-                : ' Smooth racing line with no Slam Brakes needed!';
+              const tips = [];
+              if (aiSlamCount > 0) tips.push(`Slam Brakes ${aiSlamCount}×`);
+              if (aiGrassCutCount > 0) tips.push(`Grass Cut ${aiGrassCutCount}× (speed→0)`);
+              const tip = tips.length > 0
+                ? ` (Tip: AI triggered ${tips.join(', ')} — try widening tight corners.)`
+                : ' Smooth racing line with no Slam Brakes or grass cuts!';
               finishAiTest(
                 true,
                 `AI Verified in ${aiTurnCount} turns!`,
@@ -865,8 +899,10 @@
           }
 
           setStatus(
-            `AI Turn ${aiTurnCount}/${AI_TEST_TURN_CAP} • Speed ${aiCar.speed} • Next: ${getNextGateLabel(aiCar)}`,
-            aiCar.offTrack ? 'text-amber-300' : 'text-emerald-300'
+            cutGrass
+              ? `AI Turn ${aiTurnCount}/${AI_TEST_TURN_CAP} • Cut grass! Speed → 0`
+              : `AI Turn ${aiTurnCount}/${AI_TEST_TURN_CAP} • Speed ${aiCar.speed} • Next: ${getNextGateLabel(aiCar)}`,
+            (aiCar.offTrack || cutGrass) ? 'text-amber-300' : 'text-emerald-300'
           );
           draw();
           scheduleNextAiTestStep();

@@ -421,6 +421,7 @@
             <option value="hairpins">3. Twin Hairpins</option>
             <option value="esses">4. Technical Esses</option>
             <option value="canyon">5. Switchback Canyon</option>
+            <option value="custom1">6. My Custom Track (Fall)</option>
           </select>
         </div>
 
@@ -526,6 +527,7 @@
                 <option value="hairpins">3. Twin Hairpins</option>
                 <option value="esses">4. Technical Esses</option>
                 <option value="canyon">5. Switchback Canyon</option>
+                <option value="custom1">6. My Custom Track (Fall)</option>
               </select>
             </div>
             <div>
@@ -589,6 +591,7 @@
         <li><strong>AI Difficulty:</strong> <em>Easy AI</em> is limited to the 9 standard moves (no double AP). <em>Normal AI</em> can use all 13 moves including double throttle and double steering.</li>
         <li><strong>Online Multiplayer (Up to 10P):</strong> Simultaneous round submission with a 30-second clock. At 20 seconds, the Host can override unsubmitted players (they coast straight). At 30 seconds, the round auto-resolves.</li>
         <li><strong>Off-Track Penalty:</strong> Ending your turn on the green grass costs <strong>2 turns</strong>. After the second skipped turn, your car recovers to the nearest open road square <strong>just before your current Checkpoint Gate</strong> at <strong>velocity (0, 0)</strong>.</li>
+        <li><strong>Corner-Cutting Penalty (Grass Cut):</strong> Even if you land back on the road, if your dotted line <strong>crosses any green grass</strong> along the way, your speed is reset to <strong>0</strong> for your next turn!</li>
         <li><strong>Equal-Turns Finish &amp; Tie-Breaker:</strong> When a car crosses the finish line (after clearing Gates 1&ndash;3), the current round continues until all players have had an equal number of turns. Ties on the same round are broken by distance past the line on the x-axis.</li>
         <li><strong>Crash Rule:</strong> Flying off the edge of the 40&times;24 grid crashes your car (Game Over) unless you crossed the finish line on that move with all 3 gates cleared.</li>
       </ul>
@@ -740,7 +743,43 @@
 
       // ============================================================
       // 5 DISTINCT CIRCUIT DEFINITIONS (Clockwise from 12 o'clock)
+      // + CUSTOM FALL TRACK (Variable Widths & Removed Blocks)
       // ============================================================
+      const SEASON_THEMES = {
+        spring: {
+          grassA: '#1c5e3a', grassB: '#236e45',
+          roadA: '#283141',  roadB: '#303b4e',
+          curbA: '#f472b6',  curbB: '#fdf2f8',
+          grid: 'rgba(255, 255, 255, 0.08)',
+          centerline: 'rgba(253, 242, 248, 0.32)',
+          tick: 'rgba(241, 245, 249, 0.7)'
+        },
+        summer: {
+          grassA: '#0d3b26', grassB: '#10452d',
+          roadA: '#1f2937',  roadB: '#263244',
+          curbA: '#ef4444',  curbB: '#f8fafc',
+          grid: 'rgba(255, 255, 255, 0.06)',
+          centerline: 'rgba(226, 232, 240, 0.28)',
+          tick: 'rgba(203, 213, 225, 0.65)'
+        },
+        fall: {
+          grassA: '#6b3e17', grassB: '#7d4a1e',
+          roadA: '#2a2421',  roadB: '#352e2a',
+          curbA: '#f97316',  curbB: '#fef3c7',
+          grid: 'rgba(254, 243, 199, 0.08)',
+          centerline: 'rgba(254, 243, 199, 0.32)',
+          tick: 'rgba(254, 243, 199, 0.75)'
+        },
+        winter: {
+          grassA: '#cbd5e1', grassB: '#e2e8f0',
+          roadA: '#334155',  roadB: '#3f4f66',
+          curbA: '#38bdf8',  curbB: '#ffffff',
+          grid: 'rgba(15, 23, 42, 0.1)',
+          centerline: 'rgba(241, 245, 249, 0.45)',
+          tick: 'rgba(15, 23, 42, 0.7)'
+        }
+      };
+
       const TRACK_DEFS = {
         oval: {
           name: 'Beginner Oval',
@@ -796,10 +835,33 @@
             [8, 21], [4, 16], [8, 12], [4, 7],
             [8, 4]
           ]
+        },
+        custom1: {
+          name: 'My Custom Track',
+          theme: 'fall',
+          halfWidth: 2.75,
+          startPoint: { x: 22, y: 2 },
+          controlPoints: [
+            [22, 2, 2.7],
+            [30, 4, 2.35],
+            [31, 18, 2.25],
+            [22, 22, 1.75],
+            [10, 21, 1.75],
+            [18, 14, 1.75],
+            [3, 10, 2.4],
+            [5, 2, 2.75]
+          ],
+          removedBlocks: [
+            [9, 34], [10, 34], [11, 34], [12, 34], [13, 34], [14, 34], [15, 34],
+            [21, 16], [21, 15], [21, 13], [21, 17], [21, 18],
+            [11, 30], [10, 30], [10, 33], [11, 33], [12, 33], [12, 30], [13, 30],
+            [13, 33], [14, 33], [14, 30], [22, 3], [21, 14],
+            [10, 31], [11, 31], [12, 31], [13, 31], [14, 31]
+          ]
         }
       };
 
-      function sampleClosedSpline(points, samplesPerSegment = 14) {
+      function sampleClosedSpline(points, samplesPerSegment = 14, defaultHalfWidth = 1.75) {
         const n = points.length;
         const out = [];
         for (let i = 0; i < n; i++) {
@@ -807,6 +869,10 @@
           const p1 = points[i];
           const p2 = points[(i + 1) % n];
           const p3 = points[(i + 2) % n];
+          const w0 = p0[2] !== undefined ? p0[2] : defaultHalfWidth;
+          const w1 = p1[2] !== undefined ? p1[2] : defaultHalfWidth;
+          const w2 = p2[2] !== undefined ? p2[2] : defaultHalfWidth;
+          const w3 = p3[2] !== undefined ? p3[2] : defaultHalfWidth;
           for (let s = 0; s < samplesPerSegment; s++) {
             const t = s / samplesPerSegment;
             const t2 = t * t;
@@ -823,7 +889,14 @@
               (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
               (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3
             );
-            out.push({ x, y });
+            const wRaw = 0.5 * (
+              (2 * w1) +
+              (-w0 + w2) * t +
+              (2 * w0 - 5 * w1 + 4 * w2 - w3) * t2 +
+              (-w0 + 3 * w1 - 3 * w2 + w3) * t3
+            );
+            const w = Math.max(1.0, Math.min(3.0, wRaw));
+            out.push({ x, y, w });
           }
         }
         return out;
@@ -831,7 +904,7 @@
 
       function buildTrack(key) {
         const def = TRACK_DEFS[key];
-        const centerline = sampleClosedSpline(def.controlPoints, 16);
+        const centerline = sampleClosedSpline(def.controlPoints, 16, def.halfWidth);
 
         let bestIdx = 0;
         let bestDist = Infinity;
@@ -855,16 +928,20 @@
           for (let c = 0; c < COLS; c++) {
             let minD = Infinity;
             let closestIdx = 0;
+            let insideRoad = false;
             for (let i = 0; i < ordered.length; i++) {
               const d = Math.hypot(c - ordered[i].x, r - ordered[i].y);
               if (d < minD) {
                 minD = d;
                 closestIdx = i;
               }
+              if (d <= ordered[i].w) {
+                insideRoad = true;
+              }
             }
             distField[r][c] = minD;
             splineIdxField[r][c] = closestIdx;
-            if (minD <= def.halfWidth) {
+            if (insideRoad) {
               road[r][c] = true;
             }
           }
@@ -880,6 +957,18 @@
           }
         }
 
+        // Apply manual block overrides exported from the Spline Track Editor
+        if (Array.isArray(def.addedBlocks)) {
+          for (const [r, c] of def.addedBlocks) {
+            if (r >= 0 && r < ROWS && c >= 0 && c < COLS) road[r][c] = true;
+          }
+        }
+        if (Array.isArray(def.removedBlocks)) {
+          for (const [r, c] of def.removedBlocks) {
+            if (r >= 0 && r < ROWS && c >= 0 && c < COLS) road[r][c] = false;
+          }
+        }
+
         const checkpoints = [];
         for (let g = 1; g <= 3; g++) {
           const idx = Math.floor((g / 4) * ordered.length);
@@ -891,7 +980,8 @@
           const tLen = Math.hypot(tx, ty) || 1;
           const nx = -ty / tLen;
           const ny = tx / tLen;
-          const span = def.halfWidth + 0.55;
+          const cpHalfWidth = pt.w !== undefined ? pt.w : def.halfWidth;
+          const span = cpHalfWidth + 0.55;
           checkpoints.push({
             id: g,
             splineIdx: idx,
@@ -903,13 +993,14 @@
             ay: pt.y - ny * span,
             bx: pt.x + nx * span,
             by: pt.y + ny * span,
-            hitSpan: def.halfWidth + 1.15
+            hitSpan: cpHalfWidth + 1.15
           });
         }
 
         return {
           key,
           name: def.name,
+          theme: def.theme || 'summer',
           halfWidth: def.halfWidth,
           road,
           distField,
@@ -1112,6 +1203,21 @@
 
       function isOnRoad(x, y) {
         return isInBounds(x, y) && track.road[y][x];
+      }
+
+      function doesLineCrossGrass(x1, y1, x2, y2) {
+        const dist = Math.hypot(x2 - x1, y2 - y1);
+        if (dist < 1.1) return false;
+        const steps = Math.max(2, Math.ceil(dist * 4));
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const sx = Math.round(x1 + (x2 - x1) * t);
+          const sy = Math.round(y1 + (y2 - y1) * t);
+          if (isInBounds(sx, sy) && !isOnRoad(sx, sy)) {
+            return true;
+          }
+        }
+        return false;
       }
 
       function getOccupyingCar(x, y, excludeId) {
@@ -1358,6 +1464,7 @@
           if (getOccupyingCar(nx, ny, aiCar.id)) continue;
 
           const onRoad = isOnRoad(nx, ny);
+          const cutGrass = onRoad && doesLineCrossGrass(aiCar.x, aiCar.y, nx, ny);
           const distToGoal = Math.hypot(nx - goalX, ny - goalY);
           const distToNow = Math.hypot(nx - ptNow.x, ny - ptNow.y);
 
@@ -1366,6 +1473,9 @@
             score -= 18;
           } else {
             score -= track.distField[ny][nx] * 0.6;
+            if (cutGrass) {
+              score -= 12;
+            }
           }
 
           if (next.speed === 0 && s === 0) {
@@ -1632,12 +1742,12 @@
           }
           const t = Math.min(1, (now - animState.startTime) / animState.duration);
           draw(t);
-
           if (t < 1) {
             requestAnimationFrame(step);
             return;
           }
 
+          let cutGrass = false;
           try {
             car.x = endX;
             car.y = endY;
@@ -1661,6 +1771,13 @@
                 if (car.isPlayer) triggerOffTrackFX();
               } else {
                 car.status = 'OK';
+                if (doesLineCrossGrass(startX, startY, endX, endY)) {
+                  cutGrass = true;
+                  car.speed = 0;
+                  car.vx = 0;
+                  car.vy = 0;
+                  if (car.isPlayer) triggerOffTrackFX();
+                }
               }
 
               updateCheckpoints(car, startX, startY);
@@ -1685,6 +1802,8 @@
             logMsg = `${car.name} crashed off the grid!`;
           } else if (car.status === 'SKIP') {
             logMsg = `${car.name} went off track at (${car.x}, ${car.y}) — loses 2 turns!`;
+          } else if (cutGrass) {
+            logMsg = `${car.name} cut across grass — speed reset to 0 for next turn!`;
           } else if (usedSlamBrakes) {
             logMsg = `${car.name} slammed the brakes (-3)! Only 1 AP next turn.`;
           } else if (stayedParked) {
@@ -2013,6 +2132,7 @@
 
         const cw = w / COLS;
         const ch = h / ROWS;
+        const theme = SEASON_THEMES[track.theme] || SEASON_THEMES.summer;
 
         // 1. Grass checkerboard & asphalt cells
         for (let r = 0; r < ROWS; r++) {
@@ -2020,16 +2140,16 @@
             const x = c * cw;
             const y = r * ch;
             if (track.road[r][c]) {
-              ctx.fillStyle = (r + c) % 2 === 0 ? '#1f2937' : '#263244';
+              ctx.fillStyle = (r + c) % 2 === 0 ? theme.roadA : theme.roadB;
             } else {
-              ctx.fillStyle = (r + c) % 2 === 0 ? '#0d3b26' : '#10452d';
+              ctx.fillStyle = (r + c) % 2 === 0 ? theme.grassA : theme.grassB;
             }
             ctx.fillRect(x, y, cw + 0.5, ch + 0.5);
           }
         }
 
         // 2. Subtle grid lines
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.strokeStyle = theme.grid;
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let c = 0; c <= COLS; c++) {
@@ -2044,15 +2164,15 @@
         }
         ctx.stroke();
 
-        // 3. Red / white road curbing edges
+        // 3. Seasonal road curbing edges
         const curbW = Math.max(2, Math.min(cw, ch) * 0.16);
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
             if (!track.road[r][c]) continue;
             const x = c * cw;
             const y = r * ch;
-            const isRed = (r + c) % 2 === 0;
-            ctx.fillStyle = isRed ? '#ef4444' : '#f8fafc';
+            const isAlt = (r + c) % 2 === 0;
+            ctx.fillStyle = isAlt ? theme.curbA : theme.curbB;
 
             if (r > 0 && !track.road[r - 1][c]) ctx.fillRect(x, y, cw, curbW);
             if (r < ROWS - 1 && !track.road[r + 1][c]) ctx.fillRect(x, y + ch - curbW, cw, curbW);
@@ -2063,7 +2183,7 @@
 
         // 4. Dashed centerline spline
         ctx.save();
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+        ctx.strokeStyle = theme.centerline;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
@@ -2160,9 +2280,8 @@
           ctx.strokeRect(sfX - 2, (track.startY - 1.5) * ch, cw * 0.36 + 4, ch * 4);
           ctx.restore();
         }
-        // 6. Coordinate ticks every 5 squares (brighter on multiples of 10)
         // 6. Coordinate ticks every 5 squares
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
+        ctx.fillStyle = theme.tick;
         ctx.font = `700 ${Math.max(9, Math.min(11, cw * 0.48))}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -2222,11 +2341,12 @@
           const inBounds = isInBounds(gx, gy);
           const blocked = inBounds && getOccupyingCar(gx, gy, activePlayer.id);
           const onRoad = inBounds && isOnRoad(gx, gy);
+          const cutsGrass = onRoad && doesLineCrossGrass(activePlayer.x, activePlayer.y, gx, gy);
 
           let previewColor = slamBrakesSelected ? '#f87171' : '#38bdf8';
           if (!inBounds || blocked) {
             previewColor = '#ef4444';
-          } else if (!onRoad) {
+          } else if (!onRoad || cutsGrass) {
             previewColor = '#f59e0b';
           }
 
@@ -2718,6 +2838,12 @@
               if (c.isPlayer) triggerOffTrackFX();
             } else {
               c.status = 'OK';
+              if (doesLineCrossGrass(p.prevX, p.prevY, c.x, c.y)) {
+                c.speed = 0;
+                c.vx = 0;
+                c.vy = 0;
+                if (c.isPlayer) triggerOffTrackFX();
+              }
             }
             updateCheckpoints(c, p.prevX, p.prevY);
           } else {
