@@ -139,19 +139,58 @@
               Reset Blocks (0)
             </button>
           </div>
-          <div class="grid grid-cols-3 gap-1.5" id="modeButtons">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5" id="modeButtons">
             <button type="button" data-mode="spline"
               class="tool-btn mode-btn bg-sky-500/25 border border-sky-400 text-sky-200 text-[10px] font-bold rounded-xl py-1.5 px-1">
-              Spline Dots
+              Spline
             </button>
             <button type="button" data-mode="add"
               class="tool-btn mode-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold rounded-xl py-1.5 px-1">
-              + Add Block
+              + Block
             </button>
             <button type="button" data-mode="remove"
               class="tool-btn mode-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold rounded-xl py-1.5 px-1">
-              &minus; Remove
+              &minus; Block
             </button>
+            <button type="button" data-mode="gate"
+              class="tool-btn mode-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold rounded-xl py-1.5 px-1">
+              Gates
+            </button>
+          </div>
+        </div>
+
+        <!-- Gate Editor Panel (visible in Gate Edit mode) -->
+        <div id="gateEditorPanel" class="hidden pt-2 border-t border-slate-800 space-y-2 bg-slate-950/60 border border-amber-500/30 rounded-xl p-2.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span id="gateEditorTitle" class="font-bold text-amber-300">Click a Gate (1–3)</span>
+            <button id="resetGateBtn" type="button" disabled
+              class="tool-btn text-[10px] font-bold text-slate-300 hover:text-amber-200 disabled:text-slate-600">
+              Auto-Fit
+            </button>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[10px] text-slate-300">
+              <label for="gatePosSlider">Slide Along Track</label>
+              <span id="gatePosVal" class="font-mono-tech text-amber-300">&mdash;</span>
+            </div>
+            <input id="gatePosSlider" type="range" min="0" max="100" step="1" value="25" disabled
+              class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[10px] text-slate-300">
+              <label for="gateWidthSlider">Gate Half-Span</label>
+              <span id="gateWidthVal" class="font-mono-tech text-amber-300">Auto</span>
+            </div>
+            <input id="gateWidthSlider" type="range" min="1.0" max="6.0" step="0.1" value="2.5" disabled
+              class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[10px] text-slate-300">
+              <label for="gateAngleSlider">Rotate Angle</label>
+              <span id="gateAngleVal" class="font-mono-tech text-amber-300">0&deg;</span>
+            </div>
+            <input id="gateAngleSlider" type="range" min="-60" max="60" step="1" value="0" disabled
+              class="w-full accent-amber-400 cursor-pointer disabled:opacity-40" />
           </div>
         </div>
 
@@ -323,18 +362,19 @@
       let snapToGrid = true;
 
       let selectedIdx = -1;
+      let dragIdx = -1;
       let hoverIdx = -1;
       let hoverSegmentIdx = -1;
       let hoverInsertPos = null;
-      let dragIdx = -1;
-      let pointerDownPos = { x: 0, y: 0 };
       let pointerMoved = false;
-
-      // Tool mode: 'spline' | 'add' | 'remove'
+      // Tool mode: 'spline' | 'add' | 'remove' | 'gate'
       let editMode = 'spline';
       let isPainting = false;
       // Manual single-square overrides: key "r,c" -> true (road) | false (grass)
       const cellOverrides = new Map();
+      // Custom Gate Editor overrides: { 1: { splineIdx?, span?, angleDeg? }, ... }
+      const gateOverrides = {};
+      let selectedGateId = -1;
 
       let road = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
       let centerline = [];
@@ -343,6 +383,8 @@
       // Distance & spline index fields for AI pathfinding
       let distField = Array.from({ length: ROWS }, () => Array(COLS).fill(99));
       let splineIdxField = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      // Option C: Road-only BFS distance fields [Gate1, Gate2, Gate3, Finish]
+      let gateBfsFields = [];
 
       // AI Auto-Test Mode state
       const AI_TEST_DELAY_MS = 150;
@@ -401,6 +443,7 @@
         checkpoints = [];
         distField = Array.from({ length: ROWS }, () => Array(COLS).fill(99));
         splineIdxField = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        gateBfsFields = [];
 
         if (controlPoints.length >= 3) {
           centerline = sampleClosedSpline(controlPoints, 14);
@@ -425,36 +468,9 @@
               if (inside) road[r][c] = true;
             }
           }
-
-          // Generate 3 evenly spaced Checkpoint Gates (25%, 50%, 75%)
-          for (let g = 1; g <= 3; g++) {
-            const idx = Math.floor((g / 4) * centerline.length);
-            const pt = centerline[idx];
-            const prev = centerline[(idx - 3 + centerline.length) % centerline.length];
-            const next = centerline[(idx + 3) % centerline.length];
-            const tx = next.x - prev.x;
-            const ty = next.y - prev.y;
-            const len = Math.hypot(tx, ty) || 1;
-            const nx = -ty / len;
-            const ny = tx / len;
-            const span = pt.w + 0.55;
-            checkpoints.push({
-              id: g,
-              splineIdx: idx,
-              x: pt.x,
-              y: pt.y,
-              nx,
-              ny,
-              ax: pt.x - nx * span,
-              ay: pt.y - ny * span,
-              bx: pt.x + nx * span,
-              by: pt.y + ny * span,
-              hitSpan: pt.w + 1.15
-            });
-          }
         }
 
-        // Apply manual single-square add/remove overrides (curbing auto-adjusts!)
+        // Apply manual block overrides BEFORE auto-stretching gates & BFS
         for (const [key, isRoad] of cellOverrides.entries()) {
           const [rStr, cStr] = key.split(',');
           const r = Number(rStr);
@@ -462,6 +478,129 @@
           if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
             road[r][c] = isRoad;
           }
+        }
+
+        if (centerline.length >= 3) {
+          // Generate 3 Checkpoint Gates (Auto-Stretch to curbs + Gate Editor overrides)
+          for (let g = 1; g <= 3; g++) {
+            const ov = gateOverrides[g] || {};
+            const defaultIdx = Math.floor((g / 4) * centerline.length);
+            const idx = ov.splineIdx !== undefined
+              ? Math.max(0, Math.min(centerline.length - 1, ov.splineIdx))
+              : defaultIdx;
+            const pt = centerline[idx];
+            const prev = centerline[(idx - 3 + centerline.length) % centerline.length];
+            const next = centerline[(idx + 3) % centerline.length];
+            const tx = next.x - prev.x;
+            const ty = next.y - prev.y;
+            const len = Math.hypot(tx, ty) || 1;
+            let nx = -ty / len;
+            let ny = tx / len;
+
+            // Optional manual rotation from Gate Editor
+            if (ov.angleDeg) {
+              const rad = (ov.angleDeg * Math.PI) / 180;
+              const cos = Math.cos(rad);
+              const sin = Math.sin(rad);
+              const rnx = nx * cos - ny * sin;
+              const rny = nx * sin + ny * cos;
+              nx = rnx;
+              ny = rny;
+            }
+
+            // Option A: Auto-Stretch outward along normal until hitting grass (cap at 6.0 sq)
+            let spanPos = 0;
+            let spanNeg = 0;
+            if (ov.span !== undefined) {
+              spanPos = ov.span;
+              spanNeg = ov.span;
+            } else {
+              const step = 0.25;
+              const maxMarch = 6.0;
+              for (let d = step; d <= maxMarch; d += step) {
+                const gc = Math.round(pt.x + nx * d);
+                const gr = Math.round(pt.y + ny * d);
+                if (gr < 0 || gr >= ROWS || gc < 0 || gc >= COLS || !road[gr][gc]) break;
+                spanPos = d;
+              }
+              for (let d = step; d <= maxMarch; d += step) {
+                const gc = Math.round(pt.x - nx * d);
+                const gr = Math.round(pt.y - ny * d);
+                if (gr < 0 || gr >= ROWS || gc < 0 || gc >= COLS || !road[gr][gc]) break;
+                spanNeg = d;
+              }
+              // Ensure a sensible minimum even if a point sits near a removed block
+              spanPos = Math.max(pt.w * 0.6, spanPos + 0.35);
+              spanNeg = Math.max(pt.w * 0.6, spanNeg + 0.35);
+            }
+
+            const maxSpan = Math.max(spanPos, spanNeg);
+            checkpoints.push({
+              id: g,
+              splineIdx: idx,
+              x: pt.x,
+              y: pt.y,
+              nx,
+              ny,
+              ax: pt.x - nx * spanNeg,
+              ay: pt.y - ny * spanNeg,
+              bx: pt.x + nx * spanPos,
+              by: pt.y + ny * spanPos,
+              spanPos,
+              spanNeg,
+              hitSpan: maxSpan + 0.55
+            });
+          }
+
+          // Option C: Build Road-Only BFS distance fields for Gates 1, 2, 3 & Finish
+          const buildBfs = (seeds) => {
+            const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(999));
+            const queue = [];
+            for (const [r, c] of seeds) {
+              if (r >= 0 && r < ROWS && c >= 0 && c < COLS && road[r][c] && dist[r][c] === 999) {
+                dist[r][c] = 0;
+                queue.push([r, c]);
+              }
+            }
+            const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+            let head = 0;
+            while (head < queue.length) {
+              const [r, c] = queue[head++];
+              const nextD = dist[r][c] + 1;
+              for (const [dr, dc] of dirs) {
+                const nr = r + dr;
+                const nc = c + dc;
+                if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && road[nr][nc] && nextD < dist[nr][nc]) {
+                  dist[nr][nc] = nextD;
+                  queue.push([nr, nc]);
+                }
+              }
+            }
+            return dist;
+          };
+
+          for (const cp of checkpoints) {
+            const seeds = [];
+            const steps = 16;
+            for (let s = 0; s <= steps; s++) {
+              const t = s / steps;
+              const sc = Math.round(cp.ax + (cp.bx - cp.ax) * t);
+              const sr = Math.round(cp.ay + (cp.by - cp.ay) * t);
+              seeds.push([sr, sc]);
+            }
+            gateBfsFields.push(buildBfs(seeds));
+          }
+
+          // Finish line BFS field (seeded near Point #1)
+          const sx = Math.round(controlPoints[0][0]);
+          const sy = Math.round(controlPoints[0][1]);
+          const finSeeds = [];
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              finSeeds.push([sy + dr, sx + dc]);
+            }
+          }
+          gateBfsFields.push(buildBfs(finSeeds));
         }
 
         updateUI();
@@ -604,23 +743,28 @@
         const ny = state.y + next.vy;
         if (!isInBounds(nx, ny)) return -9999;
 
-        const curIdx = getNearestSplineIdx(state.x, state.y);
-        const ptNow = centerline[(curIdx + 12) % centerline.length];
-        const ptAhead = centerline[(curIdx + 22) % centerline.length];
-        const startPt = controlPoints[0];
-        const gate = state.nextCheckpoint < checkpoints.length
-          ? checkpoints[state.nextCheckpoint]
-          : { x: startPt[0], y: startPt[1] };
-
-        const goalX = ptNow.x * 0.55 + ptAhead.x * 0.25 + gate.x * 0.2;
-        const goalY = ptNow.y * 0.55 + ptAhead.y * 0.25 + gate.y * 0.2;
-
-        const distToGoal = Math.hypot(nx - goalX, ny - goalY);
-        const distToNow = Math.hypot(nx - ptNow.x, ny - ptNow.y);
         const onRoad = isOnRoad(nx, ny);
         const cutGrass = onRoad && doesLineCrossGrass(state.x, state.y, nx, ny);
 
-        let score = -distToGoal * 1.4 - distToNow * 0.6;
+        // Option C: Use Road-Only BFS distance to the active gate when available
+        const bfsIdx = Math.min(state.nextCheckpoint, gateBfsFields.length - 1);
+        const bfs = gateBfsFields[bfsIdx];
+        let bfsDist = 999;
+        if (bfs && onRoad) {
+          bfsDist = bfs[ny][nx];
+        }
+
+        let score = 0;
+        if (bfs && onRoad && bfsDist < 999) {
+          score = -bfsDist * 2.1;
+        } else {
+          // Fallback to spline lookahead when off-road or unreachable
+          const curIdx = getNearestSplineIdx(state.x, state.y);
+          const ptNow = centerline[(curIdx + 12) % centerline.length];
+          const ptAhead = centerline[(curIdx + 22) % centerline.length];
+          score = -Math.hypot(nx - ptNow.x, ny - ptNow.y) * 1.3 - Math.hypot(nx - ptAhead.x, ny - ptAhead.y) * 0.6;
+        }
+
         if (!onRoad) {
           score -= 18;
         } else {
@@ -860,19 +1004,17 @@
             }
           }
 
-          // Advance Checkpoint Gates 1 -> 2 -> 3
+          // Advance Checkpoint Gates 1 -> 2 -> 3 (segment-based hit detection)
           let advanced = true;
           while (advanced && aiCar.nextCheckpoint < checkpoints.length) {
             advanced = false;
             const cp = checkpoints[aiCar.nextCheckpoint];
-            const span = cp.hitSpan;
             const crossed = segmentsIntersect(
               prevX, prevY, aiCar.x, aiCar.y,
-              cp.x - cp.nx * span, cp.y - cp.ny * span,
-              cp.x + cp.nx * span, cp.y + cp.ny * span
+              cp.ax, cp.ay, cp.bx, cp.by
             );
-            const nearGate = distPointToSegmentLocal(cp.x, cp.y, prevX, prevY, aiCar.x, aiCar.y) <= cp.hitSpan;
-            if (crossed || nearGate) {
+            const distToSeg = distPointToSegmentLocal(aiCar.x, aiCar.y, cp.ax, cp.ay, cp.bx, cp.by);
+            if (crossed || distToSeg <= 0.75) {
               aiCar.nextCheckpoint += 1;
               advanced = true;
             }
@@ -929,6 +1071,44 @@
         resetBlocksBtn.textContent = `Reset Blocks (${cellOverrides.size})`;
         resetBlocksBtn.disabled = cellOverrides.size === 0;
 
+        // Sync Gate Editor UI controls
+        const gatePanel = document.getElementById('gateEditorPanel');
+        gatePanel.classList.toggle('hidden', editMode !== 'gate');
+        const gSel = checkpoints.find(c => c.id === selectedGateId);
+        const posSlider = document.getElementById('gatePosSlider');
+        const widSlider = document.getElementById('gateWidthSlider');
+        const angSlider = document.getElementById('gateAngleSlider');
+        const resetGateBtn = document.getElementById('resetGateBtn');
+        if (gSel && centerline.length > 0) {
+          const ov = gateOverrides[selectedGateId] || {};
+          document.getElementById('gateEditorTitle').textContent = `Editing Gate ${selectedGateId}`;
+          posSlider.disabled = false;
+          posSlider.max = String(centerline.length - 1);
+          posSlider.value = String(gSel.splineIdx);
+          document.getElementById('gatePosVal').textContent = `${Math.round((gSel.splineIdx / centerline.length) * 100)}%`;
+
+          widSlider.disabled = false;
+          const approxSpan = ov.span !== undefined ? ov.span : Math.max(gSel.spanPos, gSel.spanNeg);
+          widSlider.value = String(Math.min(6, Math.max(1, approxSpan)).toFixed(1));
+          document.getElementById('gateWidthVal').textContent = ov.span !== undefined ? `${ov.span.toFixed(1)} sq` : `Auto (${approxSpan.toFixed(1)})`;
+
+          angSlider.disabled = false;
+          const ang = ov.angleDeg || 0;
+          angSlider.value = String(ang);
+          document.getElementById('gateAngleVal').textContent = `${ang}°`;
+
+          resetGateBtn.disabled = !gateOverrides[selectedGateId];
+        } else {
+          document.getElementById('gateEditorTitle').textContent = 'Click a Gate (1–3)';
+          posSlider.disabled = true;
+          widSlider.disabled = true;
+          angSlider.disabled = true;
+          resetGateBtn.disabled = true;
+          document.getElementById('gatePosVal').textContent = '—';
+          document.getElementById('gateWidthVal').textContent = 'Auto';
+          document.getElementById('gateAngleVal').textContent = '0°';
+        }
+
         const hasSelection = selectedIdx >= 0 && selectedIdx < controlPoints.length;
         const activeWidth = hasSelection ? controlPoints[selectedIdx][2] : defaultHalfWidth;
         document.getElementById('widthLabel').textContent = hasSelection
@@ -966,6 +1146,9 @@
           }
           if (addCells.length) exported.addedBlocks = addCells;
           if (removeCells.length) exported.removedBlocks = removeCells;
+        }
+        if (Object.keys(gateOverrides).length > 0) {
+          exported.gateOverrides = gateOverrides;
         }
 
         document.getElementById('exportBox').value = JSON.stringify(exported, null, 2);
@@ -1074,8 +1257,8 @@
             ctx.lineTo(x2, y2);
             ctx.stroke();
 
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 3;
+            ctx.strokeStyle = cp.id === selectedGateId ? '#38bdf8' : '#fbbf24';
+            ctx.lineWidth = cp.id === selectedGateId ? 4 : 3;
             ctx.setLineDash([6, 4]);
             ctx.beginPath();
             ctx.moveTo(x1, y1);
@@ -1084,9 +1267,9 @@
             ctx.setLineDash([]);
 
             const rBadge = Math.max(9, Math.min(cw, ch) * 0.44);
-            ctx.fillStyle = '#f59e0b';
-            ctx.strokeStyle = '#fef08a';
-            ctx.lineWidth = 1.8;
+            ctx.fillStyle = cp.id === selectedGateId ? '#38bdf8' : '#f59e0b';
+            ctx.strokeStyle = cp.id === selectedGateId ? '#ffffff' : '#fef08a';
+            ctx.lineWidth = cp.id === selectedGateId ? 2.5 : 1.8;
             ctx.beginPath();
             ctx.arc(cx, cy, rBadge, 0, Math.PI * 2);
             ctx.fill();
@@ -1372,63 +1555,85 @@
           return;
         }
 
-        const hit = findHitPoint(e.clientX, e.clientY);
-        pointerDownPos = { x: e.clientX, y: e.clientY };
-        pointerMoved = false;
-
-        if (hit !== -1) {
-          selectedIdx = hit;
-          dragIdx = hit;
-          hoverSegmentIdx = -1;
-          hoverInsertPos = null;
-          canvas.setPointerCapture(e.pointerId);
-          setStatus(`Dragging point #${hit + 1}`, 'text-amber-300');
+        if (editMode === 'gate') {
+          const rect = canvas.getBoundingClientRect();
+          const gx = ((e.clientX - rect.left) / rect.width) * COLS - 0.5;
+          const gy = ((e.clientY - rect.top) / rect.height) * ROWS - 0.5;
+          let picked = -1;
+          let bestDist = 2.6;
+          for (const cp of checkpoints) {
+            const dBadge = Math.hypot(gx - cp.x, gy - cp.y);
+            const dSeg = distPointToSegmentLocal(gx, gy, cp.ax, cp.ay, cp.bx, cp.by);
+            const d = Math.min(dBadge, dSeg);
+            if (d < bestDist) {
+              bestDist = d;
+              picked = cp.id;
+            }
+          }
+          selectedGateId = picked;
+          if (picked !== -1) {
+            setStatus(`Selected Gate ${picked} — adjust sliders on right`, 'text-amber-300');
+          } else {
+            setStatus('Click near Gate 1, 2, or 3 to select it', 'text-slate-300');
+          }
           updateUI();
           draw();
-        } else {
-          const seg = findHitSegment(e.clientX, e.clientY);
-          if (seg) {
-            const pA = controlPoints[seg.idx];
-            const pB = controlPoints[(seg.idx + 1) % controlPoints.length];
-            const avgWidth = Number(((pA[2] + pB[2]) / 2).toFixed(2));
-            const insertIdx = seg.idx + 1;
-            controlPoints.splice(insertIdx, 0, [seg.gx, seg.gy, avgWidth]);
-            selectedIdx = insertIdx;
-            dragIdx = insertIdx;
-            hoverSegmentIdx = -1;
-            hoverInsertPos = null;
-            canvas.setPointerCapture(e.pointerId);
-            setStatus(`Inserted point #${insertIdx + 1} between #${seg.idx + 1} & #${((seg.idx + 1) % (controlPoints.length - 1)) + 1}`, 'text-emerald-300');
-            rebuildTrack();
-          } else {
-            const { gx, gy } = pointerToGrid(e.clientX, e.clientY);
-            controlPoints.push([gx, gy, defaultHalfWidth]);
-            selectedIdx = controlPoints.length - 1;
-            setStatus(`Added point #${controlPoints.length} at (${gx}, ${gy}) • w=${defaultHalfWidth.toFixed(2)}`, 'text-sky-300');
-            rebuildTrack();
-          }
-        }
-      });
-
-      canvas.addEventListener('pointermove', (e) => {
-        if (isPainting) {
-          applyBlockOverride(e.clientX, e.clientY);
           return;
         }
 
-        if (dragIdx !== -1) {
-          if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 3) {
-            pointerMoved = true;
-          }
-          const { gx, gy } = pointerToGrid(e.clientX, e.clientY);
-          controlPoints[dragIdx][0] = gx;
-          controlPoints[dragIdx][1] = gy;
+        const hit = findHitPoint(e.clientX, e.clientY);
+        if (hit !== -1) {
+          selectedIdx = hit;
+          dragIdx = hit;
+          pointerMoved = false;
+          canvas.setPointerCapture(e.pointerId);
+          updateUI();
+          draw();
+          return;
+        }
+
+        // Option 1: click near an existing segment to insert a new dot between neighbors
+        const seg = findHitSegment(e.clientX, e.clientY);
+        if (seg) {
+          const pA = controlPoints[seg.idx];
+          const pB = controlPoints[(seg.idx + 1) % controlPoints.length];
+          const avgW = Number(((pA[2] + pB[2]) / 2).toFixed(2));
+          const insertIdx = seg.idx + 1;
+          controlPoints.splice(insertIdx, 0, [seg.gx, seg.gy, avgW]);
+          selectedIdx = insertIdx;
+          dragIdx = insertIdx;
+          pointerMoved = false;
+          hoverSegmentIdx = -1;
+          hoverInsertPos = null;
+          canvas.setPointerCapture(e.pointerId);
+          setStatus(`Inserted point #${insertIdx + 1} between #${seg.idx + 1} & #${((seg.idx + 1) % (controlPoints.length - 1)) + 1}`, 'text-emerald-300');
           rebuildTrack();
           return;
         }
 
-        if (editMode !== 'spline') {
-          canvas.style.cursor = 'cell';
+        const { gx, gy } = pointerToGrid(e.clientX, e.clientY);
+        controlPoints.push([gx, gy, defaultHalfWidth]);
+        selectedIdx = controlPoints.length - 1;
+        setStatus(`Added point #${selectedIdx + 1} at (${gx}, ${gy})`, 'text-sky-300');
+        rebuildTrack();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (isPainting && (editMode === 'add' || editMode === 'remove')) {
+          applyBlockOverride(e.clientX, e.clientY);
+          return;
+        }
+
+        if (editMode !== 'spline') return;
+
+        if (dragIdx !== -1) {
+          const { gx, gy } = pointerToGrid(e.clientX, e.clientY);
+          if (gx !== controlPoints[dragIdx][0] || gy !== controlPoints[dragIdx][1]) {
+            controlPoints[dragIdx][0] = gx;
+            controlPoints[dragIdx][1] = gy;
+            pointerMoved = true;
+            rebuildTrack();
+          }
           return;
         }
 
@@ -1487,21 +1692,53 @@
               const activeColors = {
                 spline: 'bg-sky-500/25 border border-sky-400 text-sky-200',
                 add: 'bg-emerald-500/25 border border-emerald-400 text-emerald-200',
-                remove: 'bg-rose-500/25 border border-rose-400 text-rose-200'
+                remove: 'bg-rose-500/25 border border-rose-400 text-rose-200',
+                gate: 'bg-amber-500/25 border border-amber-400 text-amber-200'
               };
               b.className = `tool-btn mode-btn ${activeColors[m]} text-[10px] font-bold rounded-xl py-1.5 px-1`;
             } else {
               b.className = 'tool-btn mode-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold rounded-xl py-1.5 px-1';
             }
           });
-          canvas.style.cursor = editMode === 'spline' ? 'crosshair' : 'cell';
+          canvas.style.cursor = editMode === 'spline' ? 'crosshair' : (editMode === 'gate' ? 'pointer' : 'cell');
           const statusMap = {
             spline: 'Spline Dot Mode — click to add, drag to move',
             add: 'Add Block Mode — click or drag to paint track',
-            remove: 'Remove Block Mode — click or drag to erase track'
+            remove: 'Remove Block Mode — click or drag to erase track',
+            gate: 'Gate Edit Mode — click Gate 1, 2, or 3 to adjust'
           };
-          setStatus(statusMap[editMode], editMode === 'remove' ? 'text-rose-300' : (editMode === 'add' ? 'text-emerald-300' : 'text-sky-300'));
+          setStatus(statusMap[editMode], editMode === 'remove' ? 'text-rose-300' : (editMode === 'add' ? 'text-emerald-300' : (editMode === 'gate' ? 'text-amber-300' : 'text-sky-300')));
+          updateUI();
+          draw();
         });
+      });
+
+      document.getElementById('gatePosSlider').addEventListener('input', (e) => {
+        if (selectedGateId < 1 || selectedGateId > 3) return;
+        gateOverrides[selectedGateId] = gateOverrides[selectedGateId] || {};
+        gateOverrides[selectedGateId].splineIdx = parseInt(e.target.value, 10);
+        rebuildTrack();
+      });
+
+      document.getElementById('gateWidthSlider').addEventListener('input', (e) => {
+        if (selectedGateId < 1 || selectedGateId > 3) return;
+        gateOverrides[selectedGateId] = gateOverrides[selectedGateId] || {};
+        gateOverrides[selectedGateId].span = parseFloat(e.target.value);
+        rebuildTrack();
+      });
+
+      document.getElementById('gateAngleSlider').addEventListener('input', (e) => {
+        if (selectedGateId < 1 || selectedGateId > 3) return;
+        gateOverrides[selectedGateId] = gateOverrides[selectedGateId] || {};
+        gateOverrides[selectedGateId].angleDeg = parseInt(e.target.value, 10);
+        rebuildTrack();
+      });
+
+      document.getElementById('resetGateBtn').addEventListener('click', () => {
+        if (selectedGateId < 1 || selectedGateId > 3) return;
+        delete gateOverrides[selectedGateId];
+        setStatus(`Gate ${selectedGateId} reset to Auto-Stretch`, 'text-emerald-300');
+        rebuildTrack();
       });
 
       document.getElementById('resetOverridesBtn').addEventListener('click', () => {
@@ -1546,7 +1783,11 @@
         hideAiResultBanner();
         controlPoints = [];
         selectedIdx = -1;
+        selectedGateId = -1;
         cellOverrides.clear();
+        delete gateOverrides[1];
+        delete gateOverrides[2];
+        delete gateOverrides[3];
         setStatus('Cleared — click to place dots!', 'text-sky-300');
         rebuildTrack();
       });
