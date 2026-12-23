@@ -2016,32 +2016,6 @@
         }
         ctx.stroke();
 
-        // 2b. Bolder every-10th grid lines (track sections only for fast estimation)
-        ctx.save();
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        for (let c = 10; c < COLS; c += 10) {
-          const x = c * cw;
-          for (let r = 0; r < ROWS; r++) {
-            if (track.road[r][c] || track.road[r][c - 1]) {
-              ctx.moveTo(x, r * ch);
-              ctx.lineTo(x, (r + 1) * ch);
-            }
-          }
-        }
-        for (let r = 10; r < ROWS; r += 10) {
-          const y = r * ch;
-          for (let c = 0; c < COLS; c++) {
-            if (track.road[r][c] || track.road[r - 1][c]) {
-              ctx.moveTo(c * cw, y);
-              ctx.lineTo((c + 1) * cw, y);
-            }
-          }
-        }
-        ctx.stroke();
-        ctx.restore();
-
         // 3. Red / white road curbing edges
         const curbW = Math.max(2, Math.min(cw, ch) * 0.16);
         for (let r = 0; r < ROWS; r++) {
@@ -2158,18 +2132,18 @@
           ctx.strokeRect(sfX - 2, (track.startY - 1.5) * ch, cw * 0.36 + 4, ch * 4);
           ctx.restore();
         }
-        // 6. Coordinate ticks every 5 squares (brighter on multiples of 10)
+
+        // 6. Coordinate ticks every 5 squares
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
         ctx.font = `700 ${Math.max(9, Math.min(11, cw * 0.48))}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         for (let c = 5; c < COLS; c += 5) {
-          ctx.fillStyle = c % 10 === 0 ? 'rgba(248, 250, 252, 0.92)' : 'rgba(203, 213, 225, 0.55)';
           ctx.fillText(String(c), (c + 0.5) * cw, 3);
         }
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         for (let r = 5; r < ROWS; r += 5) {
-          ctx.fillStyle = r % 10 === 0 ? 'rgba(248, 250, 252, 0.92)' : 'rgba(203, 213, 225, 0.55)';
           ctx.fillText(String(r), 4, (r + 0.5) * ch);
         }
 
