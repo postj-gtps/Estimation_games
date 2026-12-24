@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vector Grid Racing — Teacher Track Reviewer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      font-size: 1.05rem;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #1d4ed8;
+      color: #fff;
+      font-weight: 600;
+    }
+    .badge.ok { background: #15803d; }
+    .badge.warn { background: #b45309; }
+    .badge.err { background: #b91c1c; }
+
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px 1fr 290px;
+      gap: 12px;
+      padding: 12px;
+      min-height: 0;
+    }
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+    .panel h2 {
+      font-size: 0.88rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.85rem;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+    button {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.12); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #0284c7; border-color: #38bdf8; }
+    .btn-success { background: #16a34a; border-color: #4ade80; }
+    .btn-warn { background: #d97706; border-color: #fbbf24; }
+    .btn-danger { background: #dc2626; border-color: #f87171; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-row > button { flex: 1; }
+
+    .canvas-wrap {
+      background: #060b16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 8px;
+      overflow: auto;
+    }
+    canvas {
+      display: block;
+      background: #14532d;
+      border-radius: 4px;
+      cursor: crosshair;
+      max-width: 100%;
+      height: auto;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tool-group {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .tool-btn.active {
+      background: var(--accent);
+      color: #082f49;
+      border-color: #7dd3fc;
+    }
+
+    .list-box {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 360px;
+    }
+    .item-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .item-card.selected { border-color: var(--accent); background: #0c1f35; }
+    .item-meta { color: var(--muted); font-size: 0.72rem; }
+    .status-bar {
+      font-size: 0.8rem;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .status-bar.ok { border-color: #22c55e; color: #86efac; }
+    .status-bar.err { border-color: #ef4444; color: #fca5a5; }
+    .status-bar.warn { border-color: #f59e0b; color: #fde68a; }
+
+    .hidden { display: none !important; }
+    .auth-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🏁 Vector Grid Racing — Teacher Reviewer <span id="authBadge" class="badge warn">Signed Out</span></h1>
+    <div class="tool-group">
+      <span id="queueCounter" class="badge">Queue: 0</span>
+      <span id="publicCounter" class="badge">Top 20: 0 / 20</span>
+      <button id="refreshAllBtn" disabled>↻ Refresh DB</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Column: Firebase Auth + Submission Queue -->
+    <section class="panel">
+      <h2>1. Teacher Sign-In</h2>
+      <div class="auth-grid" id="authBox">
+        <div>
+          <label for="dbUrlInput">Firebase Realtime DB URL</label>
+          <input type="text" id="dbUrlInput" value="https://vector-racing-classroom-default-rtdb.firebaseio.com" />
+        </div>
+        <div>
+          <label for="apiKeyInput">Firebase Web API Key (saved locally)</label>
+          <input type="password" id="apiKeyInput" value="AIzaSyDkH512TeSYEGkzdF0ApPsIlAQR7ttTkac" placeholder="AIzaSy..." />
+        </div>
+        <div>
+          <label for="emailInput">Teacher Email</label>
+          <input type="email" id="emailInput" placeholder="teacher@school.edu" />
+        </div>
+        <div>
+          <label for="passInput">Password</label>
+          <input type="password" id="passInput" placeholder="••••••••" />
+        </div>
+        <div class="btn-row">
+          <button id="signInBtn" class="btn-primary">Sign In</button>
+          <button id="signOutBtn" class="hidden">Sign Out</button>
+        </div>
+        <div id="authStatus" class="status-bar">Enter your Firebase Web API key &amp; teacher account to pull submissions.</div>
+      </div>
+
+      <h2 style="margin-top:6px;">2. Pending Submissions <span id="subCount" style="color:var(--accent)">0</span></h2>
+      <div class="btn-row">
+        <button id="loadNextBtn" disabled>Next Submission →</button>
+      </div>
+      <div id="queueList" class="list-box">
+        <div class="item-meta" style="padding:8px;">Sign in to load /track_submissions.</div>
+      </div>
+    </section>
+
+    <!-- Center Column: Interactive 40x24 Track Editor Canvas -->
+    <section class="panel">
+      <div class="toolbar">
+        <div class="tool-group">
+          <button class="tool-btn active" data-tool="node">● Add/Move Node</button>
+          <button class="tool-btn" data-tool="block">■ Toggle Block</button>
+          <button class="tool-btn" data-tool="start">🏁 Set Start</button>
+          <button class="tool-btn" data-tool="erase">✕ Remove Node</button>
+        </div>
+        <div class="tool-group">
+          <label style="margin:0;">Width</label>
+          <input type="number" id="trackWidthInput" min="1" max="5" value="2" style="width:54px;" />
+          <button id="aiTestBtn" class="btn-warn">▶ AI Test</button>
+          <button id="clearCanvasBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="trackCanvas" width="800" height="480"></canvas>
+      </div>
+
+      <div id="editorStatus" class="status-bar">
+        Grid: 40×24. Select a pending submission on the left (or edit directly) and click <strong>▶ AI Test</strong> to verify drivability.
+      </div>
+
+      <!-- Review Action Bar -->
+      <div style="display:grid; grid-template-columns: 1fr 1fr auto; gap:8px; align-items:end;">
+        <div>
+          <label for="trackNameInput">Track Name (edit if needed)</label>
+          <input type="text" id="trackNameInput" placeholder="Untitled Track" />
+        </div>
+        <div>
+          <label for="authorInput">Author / Team</label>
+          <input type="text" id="authorInput" placeholder="Anonymous" />
+        </div>
+        <div>
+          <label for="replaceSlotSelect">Target Slot (Top 20)</label>
+          <select id="replaceSlotSelect">
+            <option value="">Auto (new slot)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="approveBtn" class="btn-success" disabled>✓ Approve &amp; Push to Top 20</button>
+        <button id="skipBtn" disabled>↷ Skip (Keep in Queue)</button>
+        <button id="ignoreBtn" class="btn-danger" disabled>🗑 Ignore &amp; Delete</button>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Top 20 Manager -->
+    <section class="panel">
+      <h2>3. Public Top 20 <span id="top20Count" style="color:var(--success)">0 / 20</span></h2>
+      <div class="item-meta">Approved tracks live at <code>/public_tracks</code>. Click one to preview/edit, or delete to free a slot.</div>
+      <div id="publicList" class="list-box" style="max-height: 460px;">
+        <div class="item-meta" style="padding:8px;">No public tracks loaded yet.</div>
+      </div>
+      <h2 style="margin-top:6px;">JSON Inspector</h2>
+      <textarea id="jsonBox" rows="5" placeholder="Current track JSON..." readonly></textarea>
+      <div class="btn-row">
+        <button id="copyJsonBtn">Copy JSON</button>
+        <button id="loadJsonBtn">Import JSON</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      // --- Constants ---
+      const COLS = 40;
+      const ROWS = 24;
+      const CELL = 20;
+      const MAX_PUBLIC = 20;
+      const LS_KEY = 'vgr_reviewer_cfg_v1';
+
+      // --- State ---
+      let auth = {
+        dbUrl: 'https://vector-racing-classroom-default-rtdb.firebaseio.com',
+        apiKey: '',
+        idToken: null,
+        email: '',
+      };
+
+      let submissions = []; // [{ key, data }]
+      let publicTracks = []; // [{ key, data }]
+      let activeSubKey = null;
+      let activePublicKey = null;
+      let currentTool = 'node';
+      let draggingNodeIdx = -1;
+      let aiPath = []; // array of [cx, cy]
+
+      let track = {
+        name: '',
+        author: '',
+        width: 2,
+        nodes: [],     // [{ x, y }]
+        blocks: [],    // [{ x, y }]
+        start: null,   // { x, y }
+        dir: 0
+      };
+
+      // --- DOM ---
+      const el = (id) => document.getElementById(id);
+      const canvas = el('trackCanvas');
+      const ctx = canvas.getContext('2d');
+
+      function setStatus(id, msg, type = '') {
+        const box = el(id);
+        box.textContent = msg;
+        box.className = 'status-bar' + (type ? ' ' + type : '');
+      }
+
+      function saveCfg() {
+        localStorage.setItem(LS_KEY, JSON.stringify({
+          dbUrl: el('dbUrlInput').value.trim().replace(/\/+$/, ''),
+          apiKey: el('apiKeyInput').value.trim(),
+          email: el('emailInput').value.trim(),
+        }));
+      }
+
+      function loadCfg() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+          if (saved.dbUrl) el('dbUrlInput').value = saved.dbUrl;
+          if (saved.apiKey) el('apiKeyInput').value = saved.apiKey;
+          if (saved.email) el('emailInput').value = saved.email;
+        } catch {}
+      }
+
+      // --- Firebase REST Auth & DB ---
+      async function firebaseSignIn() {
+        const dbUrl = el('dbUrlInput').value.trim().replace(/\/+$/, '');
+        const apiKey = el('apiKeyInput').value.trim();
+        const email = el('emailInput').value.trim();
+        const password = el('passInput').value;
+
+        if (!dbUrl || !apiKey || !email || !password) {
+          setStatus('authStatus', 'Fill in DB URL, Web API Key, email, and password.', 'warn');
+          return;
+        }
+
+        setStatus('authStatus', 'Signing in...', '');
+        try {
+          const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, returnSecureToken: true }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || 'Sign-in failed');
+
+          auth = { dbUrl, apiKey, idToken: data.idToken, email: data.email };
+          saveCfg();
+
+          el('authBadge').textContent = `Signed In: ${auth.email}`;
+          el('authBadge').className = 'badge ok';
+          el('signInBtn').classList.add('hidden');
+          el('signOutBtn').classList.remove('hidden');
+          el('refreshAllBtn').disabled = false;
+          el('loadNextBtn').disabled = false;
+          setStatus('authStatus', 'Authenticated with Firebase.', 'ok');
+          await refreshAll();
+        } catch (err) {
+          setStatus('authStatus', 'Auth error: ' + err.message, 'err');
+        }
+      }
+
+      function firebaseSignOut() {
+        auth.idToken = null;
+        el('authBadge').textContent = 'Signed Out';
+        el('authBadge').className = 'badge warn';
+        el('signInBtn').classList.remove('hidden');
+        el('signOutBtn').classList.add('hidden');
+        el('refreshAllBtn').disabled = true;
+        el('loadNextBtn').disabled = true;
+        updateActionButtons();
+        setStatus('authStatus', 'Signed out.', '');
+      }
+
+      async function dbFetch(path, options = {}) {
+        const sep = path.includes('?') ? '&' : '?';
+        const tokenParam = auth.idToken ? `${sep}auth=${encodeURIComponent(auth.idToken)}` : '';
+        const res = await fetch(`${auth.dbUrl}/${path}.json${tokenParam}`, options);
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`HTTP ${res.status}: ${txt}`);
+        }
+        return res.json();
+      }
+
+      async function refreshAll() {
+        try {
+          const [subsObj, pubObj] = await Promise.all([
+            dbFetch('track_submissions'),
+            dbFetch('public_tracks'),
+          ]);
+
+          submissions = subsObj
+            ? Object.entries(subsObj).map(([key, data]) => ({ key, data }))
+                .sort((a, b) => (a.data?.submittedAt || 0) - (b.data?.submittedAt || 0))
+            : [];
+
+          publicTracks = pubObj
+            ? Object.entries(pubObj).map(([key, data]) => ({ key, data }))
+                .sort((a, b) => (a.data?.approvedAt || 0) - (b.data?.approvedAt || 0))
+            : [];
+
+          renderLists();
+          if (!activeSubKey && submissions.length > 0 && !activePublicKey) {
+            loadSubmission(submissions[0].key);
+          }
+          setStatus('editorStatus', `Loaded ${submissions.length} pending submission(s) and ${publicTracks.length}/${MAX_PUBLIC} public track(s).`, 'ok');
+        } catch (err) {
+          setStatus('editorStatus', 'Database error: ' + err.message, 'err');
+        }
+      }
+
+      // --- Queue & Public Lists ---
+      function renderLists() {
+        el('subCount').textContent = submissions.length;
+        el('queueCounter').textContent = `Queue: ${submissions.length}`;
+        el('top20Count').textContent = `${publicTracks.length} / ${MAX_PUBLIC}`;
+        el('publicCounter').textContent = `Top 20: ${publicTracks.length} / ${MAX_PUBLIC}`;
+
+        const qList = el('queueList');
+        qList.innerHTML = '';
+        if (submissions.length === 0) {
+          qList.innerHTML = '<div class="item-meta" style="padding:8px;">Inbox zero! No pending submissions.</div>';
+        } else {
+          submissions.forEach((s) => {
+            const card = document.createElement('div');
+            card.className = 'item-card' + (s.key === activeSubKey ? ' selected' : '');
+            const name = escapeHtml(s.data?.name || 'Untitled');
+            const author = escapeHtml(s.data?.author || 'Unknown');
+            card.innerHTML = `
+              <div>
+                <div><strong>${name}</strong></div>
+                <div class="item-meta">by ${author}</div>
+              </div>
+              <button data-key="${s.key}">Load</button>
+            `;
+            card.querySelector('button').addEventListener('click', () => loadSubmission(s.key));
+            qList.appendChild(card);
+          });
+        }
+
+        const pList = el('publicList');
+        const slotSel = el('replaceSlotSelect');
+        pList.innerHTML = '';
+        slotSel.innerHTML = publicTracks.length < MAX_PUBLIC
+          ? '<option value="">Auto (add new slot)</option>'
+          : '<option value="">-- Full! Pick slot to replace --</option>';
+
+        publicTracks.forEach((p, idx) => {
+          const name = escapeHtml(p.data?.name || 'Untitled');
+          const author = escapeHtml(p.data?.author || 'Unknown');
+          const card = document.createElement('div');
+          card.className = 'item-card' + (p.key === activePublicKey ? ' selected' : '');
+          card.innerHTML = `
+            <div style="cursor:pointer; flex:1;" class="pub-load">
+              <div><strong>#${idx + 1} ${name}</strong></div>
+              <div class="item-meta">by ${author}</div>
+            </div>
+            <button class="btn-danger pub-del" title="Remove from Top 20" style="padding:4px 7px;">✕</button>
+          `;
+          card.querySelector('.pub-load').addEventListener('click', () => loadPublicTrack(p.key));
+          card.querySelector('.pub-del').addEventListener('click', () => deletePublicTrack(p.key, p.data?.name));
+          pList.appendChild(card);
+
+          const opt = document.createElement('option');
+          opt.value = p.key;
+          opt.textContent = `Replace #${idx + 1}: ${p.data?.name || 'Untitled'}`;
+          slotSel.appendChild(opt);
+        });
+
+        updateActionButtons();
+      }
+
+      function normalizeTrack(raw = {}) {
+        return {
+          name: raw.name || 'Untitled Track',
+          author: raw.author || 'Anonymous',
+          width: Math.max(1, Math.min(5, Number(raw.width || 2))),
+          nodes: Array.isArray(raw.nodes || raw.points)
+            ? (raw.nodes || raw.points).map(p => ({ x: Number(p.x), y: Number(p.y) }))
+            : [],
+          blocks: Array.isArray(raw.blocks || raw.obstacles)
+            ? (raw.blocks || raw.obstacles).map(b => ({ x: Math.round(b.x), y: Math.round(b.y) }))
+            : [],
+          start: raw.start ? { x: Math.round(raw.start.x), y: Math.round(raw.start.y) } : null,
+          dir: Number(raw.dir || 0),
+        };
+      }
+
+      function syncInputsFromTrack() {
+        el('trackNameInput').value = track.name;
+        el('authorInput').value = track.author;
+        el('trackWidthInput').value = track.width;
+        el('jsonBox').value = JSON.stringify(track, null, 2);
+      }
+
+      function loadSubmission(key) {
+        const found = submissions.find((s) => s.key === key);
+        if (!found) return;
+        activeSubKey = key;
+        activePublicKey = null;
+        aiPath = [];
+        track = normalizeTrack(found.data);
+        syncInputsFromTrack();
+        renderLists();
+        draw();
+        setStatus('editorStatus', `Reviewing submission: "${track.name}" by ${track.author}.`, '');
+      }
+
+      function loadPublicTrack(key) {
+        const found = publicTracks.find((p) => p.key === key);
+        if (!found) return;
+        activePublicKey = key;
+        activeSubKey = null;
+        aiPath = [];
+        track = normalizeTrack(found.data);
+        syncInputsFromTrack();
+        renderLists();
+        draw();
+        setStatus('editorStatus', `Viewing public track: "${track.name}". Edits won't go live until you click Approve/Push.`, '');
+      }
+
+      function loadNextSubmission() {
+        if (submissions.length === 0) {
+          setStatus('editorStatus', 'No pending submissions left!', 'ok');
+          return;
+        }
+        if (!activeSubKey) {
+          loadSubmission(submissions[0].key);
+          return;
+        }
+        const idx = submissions.findIndex((s) => s.key === activeSubKey);
+        const nextIdx = (idx + 1) % submissions.length;
+        loadSubmission(submissions[nextIdx].key);
+      }
+
+      function updateActionButtons() {
+        const signedIn = Boolean(auth.idToken);
+        el('approveBtn').disabled = !signedIn;
+        el('skipBtn').disabled = !signedIn || submissions.length === 0;
+        el('ignoreBtn').disabled = !signedIn || !activeSubKey;
+      }
+
+      // --- Moderation Actions ---
+      async function approveCurrent() {
+        track.name = el('trackNameInput').value.trim() || 'Untitled Track';
+        track.author = el('authorInput').value.trim() || 'Anonymous';
+        track.width = Math.max(1, Math.min(5, Number(el('trackWidthInput').value) || 2));
+
+        const replaceKey = el('replaceSlotSelect').value;
+        if (!replaceKey && !activePublicKey && publicTracks.length >= MAX_PUBLIC) {
+          setStatus('editorStatus', 'Top 20 is full! Choose a slot in "Target Slot (Top 20)" to replace.', 'warn');
+          return;
+        }
+
+        const payload = {
+          ...track,
+          approvedAt: Date.now(),
+          approvedBy: auth.email,
+        };
+
+        try {
+          if (replaceKey) {
+            await dbFetch(`public_tracks/${encodeURIComponent(replaceKey)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+          } else if (activePublicKey) {
+            await dbFetch(`public_tracks/${encodeURIComponent(activePublicKey)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+          } else {
+            await dbFetch('public_tracks', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+          }
+
+          if (activeSubKey) {
+            await dbFetch(`track_submissions/${encodeURIComponent(activeSubKey)}`, { method: 'DELETE' });
+          }
+
+          const approvedName = track.name;
+          activeSubKey = null;
+          activePublicKey = null;
+          await refreshAll();
+          setStatus('editorStatus', `Approved "${approvedName}" and pushed to /public_tracks!`, 'ok');
+        } catch (err) {
+          setStatus('editorStatus', 'Approve failed: ' + err.message, 'err');
+        }
+      }
+
+      async function ignoreCurrent() {
+        if (!activeSubKey) return;
+        const name = track.name || 'this submission';
+        if (!confirm(`Delete "${name}" from /track_submissions?`)) return;
+        try {
+          await dbFetch(`track_submissions/${encodeURIComponent(activeSubKey)}`, { method: 'DELETE' });
+          activeSubKey = null;
+          await refreshAll();
+          setStatus('editorStatus', `Deleted "${name}" from queue.`, 'ok');
+        } catch (err) {
+          setStatus('editorStatus', 'Delete failed: ' + err.message, 'err');
+        }
+      }
+
+      async function deletePublicTrack(key, name) {
+        if (!confirm(`Remove "${name || 'track'}" from the public Top 20?`)) return;
+        try {
+          await dbFetch(`public_tracks/${encodeURIComponent(key)}`, { method: 'DELETE' });
+          if (activePublicKey === key) activePublicKey = null;
+          await refreshAll();
+          setStatus('editorStatus', `Removed "${name}" from /public_tracks.`, 'ok');
+        } catch (err) {
+          setStatus('editorStatus', 'Delete failed: ' + err.message, 'err');
+        }
+      }
+
+      // --- Grid Math & Rasterization ---
+      function buildTrackGrid() {
+        // 0 = grass, 1 = road, 2 = block
+        const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        const r = (Number(track.width) || 2) - 0.35;
+        const pts = track.nodes;
+
+        if (pts.length >= 2) {
+          const samples = 40;
+          for (let i = 0; i < pts.length; i++) {
+            const p0 = pts[(i - 1 + pts.length) % pts.length];
+            const p1 = pts[i];
+            const p2 = pts[(i + 1) % pts.length];
+            const p3 = pts[(i + 2) % pts.length];
+            for (let s = 0; s <= samples; s++) {
+              const t = s / samples;
+              const t2 = t * t;
+              const t3 = t2 * t;
+              const x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t +
+                (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+                (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+              const y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t +
+                (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+                (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+              const minX = Math.max(0, Math.floor(x - r));
+              const maxX = Math.min(COLS - 1, Math.ceil(x + r));
+              const minY = Math.max(0, Math.floor(y - r));
+              const maxY = Math.min(ROWS - 1, Math.ceil(y + r));
+              for (let gy = minY; gy <= maxY; gy++) {
+                for (let gx = minX; gx <= maxX; gx++) {
+                  if (Math.hypot(gx + 0.5 - x, gy + 0.5 - y) <= r) {
+                    grid[gy][gx] = 1;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        track.blocks.forEach((b) => {
+          if (b.y >= 0 && b.y < ROWS && b.x >= 0 && b.x < COLS) {
+            grid[b.y][b.x] = 2;
+          }
+        });
+        return grid;
+      }
+
+      // --- Quick BFS AI Connectivity Test ---
+      function runAiTest() {
+        aiPath = [];
+        const grid = buildTrackGrid();
+        const start = track.start || (track.nodes[0]
+          ? { x: Math.min(COLS - 1, Math.max(0, Math.floor(track.nodes[0].x))), y: Math.min(ROWS - 1, Math.max(0, Math.floor(track.nodes[0].y))) }
+          : null);
+
+        if (!start || grid[start.y]?.[start.x] !== 1) {
+          setStatus('editorStatus', 'AI Test FAILED: Start cell must be on the road (place nodes or move Start).', 'err');
+          draw();
+          return;
+        }
+
+        // BFS from start to verify a connected road loop/coverage
+        const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+        const parent = new Map();
+        const q = [start];
+        visited[start.y][start.x] = true;
+        let roadCount = 0;
+        let reachedCount = 0;
+        let farthest = start;
+        let farthestDist = 0;
+        const distMap = new Map([[`${start.x},${start.y}`, 0]]);
+
+        for (let y = 0; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            if (grid[y][x] === 1) roadCount++;
+          }
+        }
+
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        while (q.length) {
+          const cur = q.shift();
+          reachedCount++;
+          const d = distMap.get(`${cur.x},${cur.y}`);
+          if (d > farthestDist) {
+            farthestDist = d;
+            farthest = cur;
+          }
+          for (const [dx, dy] of dirs) {
+            const nx = cur.x + dx;
+            const ny = cur.y + dy;
+            if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !visited[ny][nx] && grid[ny][nx] === 1) {
+              visited[ny][nx] = true;
+              parent.set(`${nx},${ny}`, cur);
+              distMap.set(`${nx},${ny}`, d + 1);
+              q.push({ x: nx, y: ny });
+            }
+          }
+        }
+
+        let cur = farthest;
+        while (cur) {
+          aiPath.push([cur.x, cur.y]);
+          cur = parent.get(`${cur.x},${cur.y}`);
+        }
+        aiPath.reverse();
+        draw();
+
+        const pct = roadCount ? Math.round((reachedCount / roadCount) * 100) : 0;
+        if (pct < 90) {
+          setStatus('editorStatus', `AI Test WARNING: Only ${pct}% of road tiles are reachable from Start (possible gap or block).`, 'warn');
+        } else {
+          setStatus('editorStatus', `AI Test PASSED: ${pct}% of ${roadCount} road tiles connected (max path ${farthestDist} cells).`, 'ok');
+        }
+      }
+
+      // --- Canvas Drawing ---
+      function draw() {
+        const grid = buildTrackGrid();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let y = 0; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            const v = grid[y][x];
+            ctx.fillStyle = v === 1 ? '#334155' : (v === 2 ? '#ef4444' : '#14532d');
+            ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+            ctx.strokeRect(x * CELL, y * CELL, CELL, CELL);
+          }
+        }
+
+        // AI path overlay
+        if (aiPath.length > 1) {
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          aiPath.forEach(([x, y], i) => {
+            const px = (x + 0.5) * CELL;
+            const py = (y + 0.5) * CELL;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        }
+
+        // Spline centerline
+        if (track.nodes.length >= 2) {
+          ctx.strokeStyle = 'rgba(56,189,248,0.75)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          track.nodes.forEach((n, i) => {
+            const px = n.x * CELL;
+            const py = n.y * CELL;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.closePath();
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        }
+
+        // Nodes
+        track.nodes.forEach((n, idx) => {
+          ctx.fillStyle = idx === 0 ? '#4ade80' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(n.x * CELL, n.y * CELL, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        });
+
+        // Start cell
+        if (track.start) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(track.start.x * CELL + 3, track.start.y * CELL + 3, CELL - 6, CELL - 6);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('S', (track.start.x + 0.5) * CELL, (track.start.y + 0.5) * CELL);
+        }
+
+        el('jsonBox').value = JSON.stringify(track, null, 2);
+      }
+
+      // --- Canvas Interaction ---
+      function canvasPos(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return {
+          x: ((evt.clientX - rect.left) * scaleX) / CELL,
+          y: ((evt.clientY - rect.top) * scaleY) / CELL,
+        };
+      }
+
+      function findNode(pos, radius = 0.6) {
+        return track.nodes.findIndex((n) => Math.hypot(n.x - pos.x, n.y - pos.y) <= radius);
+      }
+
+      canvas.addEventListener('mousedown', (evt) => {
+        const pos = canvasPos(evt);
+        const gx = Math.min(COLS - 1, Math.max(0, Math.floor(pos.x)));
+        const gy = Math.min(ROWS - 1, Math.max(0, Math.floor(pos.y)));
+        aiPath = [];
+
+        if (currentTool === 'node') {
+          const hit = findNode(pos);
+          if (hit >= 0) {
+            draggingNodeIdx = hit;
+          } else {
+            track.nodes.push({ x: Number(pos.x.toFixed(2)), y: Number(pos.y.toFixed(2)) });
+            draggingNodeIdx = track.nodes.length - 1;
+          }
+        } else if (currentTool === 'erase') {
+          const hit = findNode(pos, 0.8);
+          if (hit >= 0) track.nodes.splice(hit, 1);
+        } else if (currentTool === 'block') {
+          const bIdx = track.blocks.findIndex((b) => b.x === gx && b.y === gy);
+          if (bIdx >= 0) track.blocks.splice(bIdx, 1);
+          else track.blocks.push({ x: gx, y: gy });
+        } else if (currentTool === 'start') {
+          track.start = { x: gx, y: gy };
+        }
+        draw();
+      });
+
+      canvas.addEventListener('mousemove', (evt) => {
+        if (draggingNodeIdx < 0) return;
+        const pos = canvasPos(evt);
+        track.nodes[draggingNodeIdx] = {
+          x: Math.min(COLS, Math.max(0, Number(pos.x.toFixed(2)))),
+          y: Math.min(ROWS, Math.max(0, Number(pos.y.toFixed(2)))),
+        };
+        draw();
+      });
+
+      window.addEventListener('mouseup', () => {
+        draggingNodeIdx = -1;
+      });
+
+      // --- Wire Events ---
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tool-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentTool = btn.dataset.tool;
+        });
+      });
+
+      el('trackWidthInput').addEventListener('change', () => {
+        track.width = Math.max(1, Math.min(5, Number(el('trackWidthInput').value) || 2));
+        aiPath = [];
+        draw();
+      });
+      el('trackNameInput').addEventListener('input', () => { track.name = el('trackNameInput').value; });
+      el('authorInput').addEventListener('input', () => { track.author = el('authorInput').value; });
+
+      el('signInBtn').addEventListener('click', firebaseSignIn);
+      el('signOutBtn').addEventListener('click', firebaseSignOut);
+      el('refreshAllBtn').addEventListener('click', refreshAll);
+      el('loadNextBtn').addEventListener('click', loadNextSubmission);
+      el('aiTestBtn').addEventListener('click', runAiTest);
+      el('approveBtn').addEventListener('click', approveCurrent);
+      el('skipBtn').addEventListener('click', loadNextSubmission);
+      el('ignoreBtn').addEventListener('click', ignoreCurrent);
+
+      el('clearCanvasBtn').addEventListener('click', () => {
+        track.nodes = [];
+        track.blocks = [];
+        track.start = null;
+        aiPath = [];
+        draw();
+      });
+
+      el('copyJsonBtn').addEventListener('click', () => {
+        navigator.clipboard?.writeText(el('jsonBox').value);
+        setStatus('editorStatus', 'Copied track JSON to clipboard.', 'ok');
+      });
+
+      el('loadJsonBtn').addEventListener('click', () => {
+        const pasted = prompt('Paste track JSON:');
+        if (!pasted) return;
+        try {
+          track = normalizeTrack(JSON.parse(pasted));
+          aiPath = [];
+          syncInputsFromTrack();
+          draw();
+          setStatus('editorStatus', 'Imported track JSON.', 'ok');
+        } catch (err) {
+          setStatus('editorStatus', 'Invalid JSON: ' + err.message, 'err');
+        }
+      });
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      loadCfg();
+      draw();
+    })();
+  </script>
+</body>
+</html>
