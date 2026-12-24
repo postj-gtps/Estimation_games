@@ -530,17 +530,48 @@
       }
 
       function normalizeTrack(raw = {}) {
+        const rawNodes = Array.isArray(raw.controlPoints)
+          ? raw.controlPoints
+          : (Array.isArray(raw.nodes) ? raw.nodes : (Array.isArray(raw.points) ? raw.points : []));
+
+        const defaultWidth = Math.max(1, Math.min(5, Number(raw.halfWidth ?? raw.width ?? 2)));
+
+        const nodes = rawNodes.map((p) => {
+          if (Array.isArray(p)) {
+            return {
+              x: Number(p[0]),
+              y: Number(p[1]),
+              w: p[2] != null ? Number(p[2]) : defaultWidth,
+            };
+          }
+          return {
+            x: Number(p.x),
+            y: Number(p.y),
+            w: p.w != null ? Number(p.w) : (p.width != null ? Number(p.width) : defaultWidth),
+          };
+        }).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+
+        const rawBlocks = Array.isArray(raw.blocks || raw.obstacles) ? (raw.blocks || raw.obstacles) : [];
+        const blocks = rawBlocks.map((b) => Array.isArray(b)
+          ? { x: Math.round(b[1]), y: Math.round(b[0]) }
+          : { x: Math.round(b.x), y: Math.round(b.y) });
+
+        const rawStart = raw.startPoint || raw.start || null;
+        const start = rawStart
+          ? (Array.isArray(rawStart)
+              ? { x: Math.round(rawStart[0]), y: Math.round(rawStart[1]) }
+              : { x: Math.round(rawStart.x), y: Math.round(rawStart.y) })
+          : null;
+
         return {
+          ...raw,
           name: raw.name || 'Untitled Track',
           author: raw.author || 'Anonymous',
-          width: Math.max(1, Math.min(5, Number(raw.width || 2))),
-          nodes: Array.isArray(raw.nodes || raw.points)
-            ? (raw.nodes || raw.points).map(p => ({ x: Number(p.x), y: Number(p.y) }))
-            : [],
-          blocks: Array.isArray(raw.blocks || raw.obstacles)
-            ? (raw.blocks || raw.obstacles).map(b => ({ x: Math.round(b.x), y: Math.round(b.y) }))
-            : [],
-          start: raw.start ? { x: Math.round(raw.start.x), y: Math.round(raw.start.y) } : null,
+          width: defaultWidth,
+          halfWidth: raw.halfWidth != null ? Number(raw.halfWidth) : defaultWidth,
+          nodes,
+          blocks,
+          start,
           dir: Number(raw.dir || 0),
         };
       }
@@ -613,6 +644,9 @@
 
         const payload = {
           ...track,
+          halfWidth: track.width,
+          startPoint: track.start ? { x: track.start.x, y: track.start.y } : null,
+          controlPoints: track.nodes.map((n) => [n.x, n.y, n.w != null ? n.w : track.width]),
           approvedAt: Date.now(),
           approvedBy: auth.email,
         };
@@ -702,13 +736,16 @@
               const y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t +
                 (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
                 (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
-              const minX = Math.max(0, Math.floor(x - r));
-              const maxX = Math.min(COLS - 1, Math.ceil(x + r));
-              const minY = Math.max(0, Math.floor(y - r));
-              const maxY = Math.min(ROWS - 1, Math.ceil(y + r));
+              const w1 = p1.w != null ? p1.w : r;
+              const w2 = p2.w != null ? p2.w : r;
+              const localR = (w1 + (w2 - w1) * t);
+              const minX = Math.max(0, Math.floor(x - localR));
+              const maxX = Math.min(COLS - 1, Math.ceil(x + localR));
+              const minY = Math.max(0, Math.floor(y - localR));
+              const maxY = Math.min(ROWS - 1, Math.ceil(y + localR));
               for (let gy = minY; gy <= maxY; gy++) {
                 for (let gx = minX; gx <= maxX; gx++) {
-                  if (Math.hypot(gx + 0.5 - x, gy + 0.5 - y) <= r) {
+                  if (Math.hypot(gx + 0.5 - x, gy + 0.5 - y) <= localR) {
                     grid[gy][gx] = 1;
                   }
                 }
